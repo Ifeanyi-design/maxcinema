@@ -16,7 +16,7 @@
                 <h2 class="text-sm md:text-base font-black uppercase text-gray-900 mb-3">{{ month_label }}</h2>
                 <div class="space-y-2">
                     {% for item in current_month_items %}
-                    <a href="{% if item.type == 'series' and item.season and item.episode %}{{ url_for('main.detail', det=item.type, name=item.name, id=item.id, season=item.season, episode=item.episode) }}{% else %}{{ url_for('main.detail', det=item.type, name=item.name, id=item.id) }}{% endif %}" class="flex items-center gap-3 p-2 rounded-xl border border-gray-100 hover:border-[#830506]/30 hover:bg-gray-50 transition">
+                    <a href="{% if item.type == 'series' and item.season and item.episode %}{{ url_for('main.series_details', det='series', name=item.name, id=item.id, season=item.season, episode=item.episode) }}{% else %}{{ url_for('main.movie_details', det='movie', name=item.name, id=item.id) }}{% endif %}" class="flex items-center gap-3 p-2 rounded-xl border border-gray-100 hover:border-[#830506]/30 hover:bg-gray-50 transition">
                         <img src="{{ item.image }}" alt="{{ item.title }}" class="w-14 h-20 object-cover rounded-lg border border-gray-100">
                         <div class="min-w-0">
                             <p class="text-sm font-bold text-gray-900 truncate">{{ item.title }}</p>
@@ -33,7 +33,7 @@
                 <h2 class="text-sm md:text-base font-black uppercase text-gray-900 mb-3">{{ next_month_label }}</h2>
                 <div class="space-y-2">
                     {% for item in next_month_items %}
-                    <a href="{% if item.type == 'series' and item.season and item.episode %}{{ url_for('main.detail', det=item.type, name=item.name, id=item.id, season=item.season, episode=item.episode) }}{% else %}{{ url_for('main.detail', det=item.type, name=item.name, id=item.id) }}{% endif %}" class="flex items-center gap-3 p-2 rounded-xl border border-gray-100 hover:border-[#830506]/30 hover:bg-gray-50 transition">
+                    <a href="{% if item.type == 'series' and item.season and item.episode %}{{ url_for('main.series_details', det='series', name=item.name, id=item.id, season=item.season, episode=item.episode) }}{% else %}{{ url_for('main.movie_details', det='movie', name=item.name, id=item.id) }}{% endif %}" class="flex items-center gap-3 p-2 rounded-xl border border-gray-100 hover:border-[#830506]/30 hover:bg-gray-50 transition">
                         <img src="{{ item.image }}" alt="{{ item.title }}" class="w-14 h-20 object-cover rounded-lg border border-gray-100">
                         <div class="min-w-0">
                             <p class="text-sm font-bold text-gray-900 truncate">{{ item.title }}</p>
