@@ -5,7 +5,7 @@
 {# --- FIX 1: Dynamic Title & Meta Description for SEO --- #}
 {% block title %}
     {% if video.type == 'series' %}
-        Download {{ video.name }} S{{ season }} Ep{{ episode }} | MaxCinema
+        Download {{ video.name }} S{{ season }}E{{ episode }}{% if current_episode and current_episode.name %}: {{ current_episode.name }}{% endif %} | MaxCinema
     {% else %}
         Download {{ video.name }} ({{ video.year_produced }}) Full Movie | MaxCinema
     {% endif %}
@@ -13,7 +13,7 @@
 
 {% block meta_description %}
     {% if video.type == 'series' %}
-        Watch and download {{ video.name }} Season {{ season }} Episode {{ episode }} in HD. {{ video.description[:100] }}...
+        {{ video.name }} Season {{ season }} Episode {{ episode }}{% if current_episode and current_episode.name %}: {{ current_episode.name }}{% endif %}. {% if current_episode and current_episode.description %}{{ current_episode.description }}{% else %}Episode details, release information and available HD download options on MaxCinema.{% endif %}
     {% else %}
         Download {{ video.name }} ({{ video.year_produced }}) full movie in HD/480p. {{ video.description[:100] }}...
     {% endif %}
@@ -35,7 +35,11 @@
 
             <div class="relative z-10 flex flex-col items-center text-center">
                 <h1 class="font-black text-white text-2xl md:text-4xl uppercase tracking-tighter leading-tight drop-shadow-md">
-                    Download {{ video.name }} ({{video.year_produced }})
+                    {% if video.type == 'series' %}
+                        Download {{ video.name }} — Season {{ season }} Episode {{ episode }}{% if current_episode and current_episode.name %}: {{ current_episode.name }}{% endif %}
+                    {% else %}
+                        Download {{ video.name }} ({{ video.year_produced }})
+                    {% endif %}
                 </h1>
                 {% if video.year_produced %}
                     <span class="inline-block mt-2 px-3 py-1 bg-black/20 rounded-full text-white/90 text-xs font-bold border border-white/10">
@@ -92,8 +96,19 @@
                     <img src="{% if video.type == 'series' and current_season %}{{ current_season.image or video.image}}{% else %}{{ video.image }}{%endif%}" alt="Download {{ video.name }}" class="w-full rounded-xl shadow-xl border-2 md:border-4 border-white object-cover aspect-[2/3] max-h-[400px] md:max-h-none mx-auto">
                 </div>
                 <div class="w-full md:w-3/5 lg:w-2/3">
-                    <h2 class="text-[#830506] font-black text-lg md:text-xl uppercase mb-3 border-l-4 border-[#830506] pl-3 italic">Synopsis</h2>
-                    <p class="text-gray-700 leading-relaxed font-medium italic text-base md:text-lg">"{% if video.type == 'series' and current_season %}{{ current_season.description or video.description}}{% else %}{{ video.description }}{% endif %}"</p>
+                    {% if video.type == 'series' and current_episode and current_episode.description %}
+                        <h2 class="text-[#830506] font-black text-lg md:text-xl uppercase mb-3 border-l-4 border-[#830506] pl-3 italic">Episode Synopsis</h2>
+                        <p class="text-gray-700 leading-relaxed font-medium italic text-base md:text-lg">{{ current_episode.description }}</p>
+                    {% elif video.type == 'series' and current_season and current_season.description %}
+                        <h2 class="text-[#830506] font-black text-lg md:text-xl uppercase mb-3 border-l-4 border-[#830506] pl-3 italic">Season Synopsis</h2>
+                        <p class="text-gray-700 leading-relaxed font-medium italic text-base md:text-lg">{{ current_season.description }}</p>
+                    {% elif video.type == 'series' %}
+                        <h2 class="text-[#830506] font-black text-lg md:text-xl uppercase mb-3 border-l-4 border-[#830506] pl-3 italic">Series Synopsis</h2>
+                        <p class="text-gray-700 leading-relaxed font-medium italic text-base md:text-lg">{{ video.description or 'Series information has not been added yet.' }}</p>
+                    {% else %}
+                        <h2 class="text-[#830506] font-black text-lg md:text-xl uppercase mb-3 border-l-4 border-[#830506] pl-3 italic">Synopsis</h2>
+                        <p class="text-gray-700 leading-relaxed font-medium italic text-base md:text-lg">{{ video.description }}</p>
+                    {% endif %}
                 </div>
             </div>
 
@@ -105,7 +120,7 @@
                 {% endif %}
                 <div class="text-sm"><span class="font-black text-gray-400 uppercase text-[10px] block mb-1">Release Date</span> <span class="text-gray-900 font-bold">{% if video.type == "series" and current_episode %}{{current_episode.released_date or 'N/A'}}{% else %}{{ video.released_date or 'N/A' }} {% endif %}</span></div>
                 <div class="text-sm"><span class="font-black text-gray-400 uppercase text-[10px] block mb-1">Duration</span> <span class="text-gray-900 font-bold">{% if video.type == "series" %} {{ current_episode.length }} {% else %} {{ video.length }} {% endif %}</span></div>
-                <div class="text-sm"><span class="font-black text-gray-400 uppercase text-[10px] block mb-1">Cast</span> <span class="text-gray-900 font-bold leading-tight">{% if video.type == "series" and current_season %}{{ current_season.cast or video.star_cast}}{%else%}{{ video.star_cast }}{%endif%}</span></div>
+                <div class="text-sm"><span class="font-black text-gray-400 uppercase text-[10px] block mb-1">Cast</span> <span class="text-gray-900 font-bold leading-tight">{% if video.type == "series" and current_episode and current_episode.cast %}{{ current_episode.cast }}{% elif video.type == "series" and current_season %}{{ current_season.cast or video.star_cast }}{% else %}{{ video.star_cast }}{% endif %}</span></div>
                 <div class="text-sm"><span class="font-black text-gray-400 uppercase text-[10px] block mb-1">Language / Subtitles</span> <span class="text-gray-900 font-bold">{{ video.language or 'English' }} / {{ video.subtitles or 'None' }}</span></div>
                 <div class="text-sm"><span class="font-black text-gray-400 uppercase text-[10px] block mb-1">Source / Quality</span> <span class="text-gray-900 font-bold">{% if video.type == "series" and current_episode %}{{current_episode.source or 'HD'}}{%else%}{{ video.source or 'HD' }}{%endif%}</span></div>
                 <div class="text-sm"><span class="font-black text-gray-400 uppercase text-[10px] block mb-1">Country</span> <span class="text-gray-900 font-bold">{{ video.country or 'International' }}</span></div>
