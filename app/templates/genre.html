@@ -55,7 +55,7 @@
         <div id="ResultsGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 py-8 bg-white px-4 border-x border-b border-gray-100 rounded-b-2xl shadow-sm">
             {% for movie in videos.items %}
                 {# Clean Link Logic #}
-                {% set link = url_for("main.detail", det=movie.type, name=movie.name, id=movie.id, season="1", episode="1") if movie.type == "series" else url_for("main.detail", det=movie.type, name=movie.name, id=movie.id) %}
+                {% set link = video_url(movie, season=1, episode=1) %}
 
                 <a class="group download-ad-trigger relative flex flex-col bg-white rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100 cursor-pointer hover:-translate-y-1" href="{{ link }}">
                     
