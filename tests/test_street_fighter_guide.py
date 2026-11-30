@@ -2,6 +2,7 @@ import json
 import os
 import re
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 os.environ.setdefault("SECRET_KEY", "test-only-secret-for-street-fighter-guide")
@@ -10,6 +11,8 @@ from flask import render_template_string, url_for
 
 from app import create_app
 from app.extensions import db
+from app.seo import build_video_seo
+from app.main_routes import _unique_sitemap_episodes
 
 
 class GuideTestConfig:
@@ -100,6 +103,65 @@ class StreetFighterGuideTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Allow: /", response.data)
         self.assertIn(b"Sitemap: https://maxcinema.name.ng/sitemap.xml", response.data)
+
+    def test_template_video_url_helper_uses_canonical_movie_and_series_routes(self):
+        movie = SimpleNamespace(type="movie", id=42, name="Example Movie", slug="example-movie")
+        series = SimpleNamespace(type="series", id=84, name="Example Series", slug="example-series")
+
+        with self.app.test_request_context():
+            html = render_template_string(
+                "{{ video_url(movie) }}|{{ video_url(series, season=2, episode=4) }}",
+                movie=movie,
+                series=series,
+            )
+
+        self.assertEqual(
+            html,
+            "https://maxcinema.name.ng/download/movie/example-movie/42|"
+            "https://maxcinema.name.ng/download/series/example-series/s2/e4/84",
+        )
+
+    def test_series_seo_uses_tv_show_open_graph_type_and_omits_external_rating_markup(self):
+        series = SimpleNamespace(
+            type="series", id=84, name="Example Series", slug="example-series",
+            genres=[], image=None, year_produced=2025, description="A series overview.",
+            country="US", language="en", released_date=None, rating=8.7,
+            num_votes=5000, series=None,
+        )
+        season = SimpleNamespace(season_number=1, description=None, image=None)
+        episode = SimpleNamespace(episode_number=1, name="Pilot", description=None, released_date=None)
+
+        with self.app.test_request_context():
+            seo = build_video_seo(series, season=season, episode=episode)
+
+        self.assertEqual(seo["type"], "video.tv_show")
+        self.assertNotIn("aggregateRating", seo["schemas"][0])
+
+    def test_movie_seo_does_not_mark_up_third_party_vote_totals_as_site_reviews(self):
+        movie = SimpleNamespace(
+            type="movie", id=42, name="Example Movie", slug="example-movie",
+            genres=[], image=None, year_produced=2024, description="A movie overview.",
+            country="US", language="en", released_date=None, rating=8.4,
+            num_votes=25000, series=None,
+        )
+
+        with self.app.test_request_context():
+            seo = build_video_seo(movie)
+
+        self.assertEqual(seo["type"], "video.movie")
+        self.assertNotIn("aggregateRating", seo["schemas"][0])
+
+    def test_sitemap_episode_rows_are_deduplicated_by_canonical_episode_url(self):
+        video = SimpleNamespace(id=9)
+        series = SimpleNamespace(all_video=video)
+        season = SimpleNamespace(series=series, season_number=2)
+        first = SimpleNamespace(season=season, episode_number=4, marker="newest")
+        duplicate = SimpleNamespace(season=season, episode_number=4, marker="older")
+        distinct = SimpleNamespace(season=season, episode_number=5, marker="different")
+
+        rows = _unique_sitemap_episodes([first, duplicate, distinct])
+
+        self.assertEqual(rows, [first, distinct])
 
     def test_global_adsterra_script_urls_come_from_environment(self):
         with patch.dict(
