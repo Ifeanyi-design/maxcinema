@@ -138,7 +138,7 @@
       <div class="w-full bg-[#830506] py-3 text-center rounded-t-xl"><h2 class="font-black text-white uppercase text-xs md:text-sm tracking-widest">You May Also Like</h2></div>
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 p-3 border-x border-b rounded-b-xl border-gray-100 bg-gray-50/30">
         {% for suggest in suggested[:12] %}
-        <a href="{{ url_for('main.detail', det=suggest.type, name=suggest.name, id=suggest.id, season=1 if suggest.type=='series' else none, episode=1 if suggest.type=='series' else none) }}" class="group block bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition hover:-translate-y-1">
+        <a href="{{ video_url(suggest, season=1, episode=1) }}" class="group block bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition hover:-translate-y-1">
           <div class="relative aspect-[2/2.5] overflow-hidden">
             <img src="{{ suggest.image }}" alt="{{ suggest.name }}" class="w-full h-full object-cover group-hover:scale-110 transition duration-500" loading="lazy">
             <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition"><i class="fas fa-play text-white text-xl"></i></div>
@@ -191,7 +191,7 @@
       </div>
       <div class="flex flex-col p-2 gap-2">
         {% for item in cat.data %}
-        <div onclick="window.location.href='{% if cat.type == 'trailer' %}{{ url_for('main.detail', det='trailer_watch', name=item.slug, id=item.id) }}{% else %}{{ url_for('main.detail', det=item.type, name=item.name, id=item.id, season='1', episode='1') }}{% endif %}'" class="group flex flex-row items-center bg-gray-50 hover:bg-gray-100 rounded-md overflow-hidden h-20 transition cursor-pointer border border-transparent hover:border-gray-200">
+        <div onclick="window.location.href='{% if cat.type == 'trailer' %}{{ url_for('main.watch_trailer', det='trailer_watch', name=item.slug) }}{% else %}{{ video_url(item, season=1, episode=1) }}{% endif %}'" class="group flex flex-row items-center bg-gray-50 hover:bg-gray-100 rounded-md overflow-hidden h-20 transition cursor-pointer border border-transparent hover:border-gray-200">
           <img src="{{ item.image }}" alt="{{ item.name }}" class="w-20 h-full object-cover" loading="lazy">
           <div class="flex flex-col justify-center px-3 overflow-hidden">
             <h3 class="text-gray-900 text-xs font-bold line-clamp-2 group-hover:text-[#830506]">{{ item.name }}</h3>
