@@ -40,7 +40,7 @@
         <div id="RecentlyAddedbox" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 py-8 bg-[#1a1a1a] px-4 border-x border-b rounded-b-2xl border-white/5 shadow-2xl">
             {% for trailer in videos.items %}
                 <a class="group download-ad-trigger relative flex flex-col bg-[#222] rounded-xl overflow-hidden border border-white/5 hover:border-[#830506]/50 transition-all duration-500 cursor-pointer"
-                href="{{ url_for("main.detail", det="trailer_watch", name=trailer.slug, id=trailer.id) }}">
+                href="{{ url_for("main.watch_trailer", det="trailer_watch", name=trailer.slug) }}">
                     
                     <div class="w-full aspect-video relative overflow-hidden">
                         <img 
@@ -112,7 +112,7 @@
             <div class="flex flex-col p-4 gap-4">
                 {% for trailer in trending_trailers %}
                     <div class="group flex flex-row items-center gap-3 bg-[#222] hover:bg-[#282828] rounded-xl overflow-hidden h-20 transition-all cursor-pointer border border-white/5" 
-                        onclick="window.location.href='{{ url_for('main.detail', det='trailer_watch', name=trailer.slug, id=trailer.id) }}'">
+                        onclick="window.location.href='{{ url_for('main.watch_trailer', det='trailer_watch', name=trailer.slug) }}'">
 
                         <div class="flex-shrink-0 w-24 h-full relative">
                             <img src="{{ trailer.image }}" alt="{{ trailer.name }}" loading="lazy" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
