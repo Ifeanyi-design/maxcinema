@@ -304,13 +304,7 @@
                 <div class="flex flex-wrap gap-2">
                     {% for s in seasons %}
                         {% set first_ep = (s.episodes | sort(attribute='episode_number') | first) %}
-                        <a href="{{ url_for('main.detail',
-                        det=video.type,
-                        name=video.name,
-                        id=video.id,
-                        season=s.season_number,
-                        episode=(first_ep.episode_number if first_ep else 1)
-                        ) }}"
+                        <a href="{{ video_url(video, season=s.season_number, episode=(first_ep.episode_number if first_ep else 1)) }}"
                         class="px-5 py-2 rounded-lg font-bold text-xs uppercase border transition-all 
                         {% if s.season_number == current_season.season_number %} 
                             bg-[#830506] border-[#830506] text-white shadow-md
@@ -329,7 +323,7 @@
                 </h3>
                 <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
                     {% for ep in current_season.episodes |sort(attribute='episode_number') %}
-                        <a href="{{ url_for('main.detail', det=video.type, name=video.name, id=video.id, season=season, episode=ep.episode_number) }}" 
+                        <a href="{{ video_url(video, season=season, episode=ep.episode_number) }}" 
                            class="flex flex-col items-center justify-center py-2 rounded-lg border transition-all group
                            {% if episode|int == ep.episode_number|int %} 
                                border-[#830506] bg-red-50 text-[#830506] font-black shadow-inner
@@ -391,7 +385,7 @@
                 </div>
                 <div id="relatedList" class="grid grid-cols-2 min-[450px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4 p-3 md:p-4 border-x border-b rounded-b-xl border-gray-100 bg-gray-50/30">
                     {% for suggest in suggested %}
-                    <a href="{{ url_for('main.detail', det=suggest.type, name=suggest.name, id=suggest.id, season=1 if suggest.type == 'series' else none, episode=1 if suggest.type == 'series' else none) }}" class="group block bg-white rounded-lg md:rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition-all hover:-translate-y-1">
+                    <a href="{{ video_url(suggest, season=1, episode=1) }}" class="group block bg-white rounded-lg md:rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition-all hover:-translate-y-1">
                         <div class="relative aspect-[2/2.5] overflow-hidden">
                             <img src="{{ suggest.image }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy">
                             <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
@@ -505,7 +499,7 @@
 
                     <div class="flex flex-col p-2 gap-2">
                         {% for item in cat.data %}
-                        <div onclick="window.location.href='{% if cat.type == 'trailer' %}{{ url_for('main.detail', det='trailer_watch', name=item.slug, id=item.id) }}{% else %}{{ url_for('main.detail', det=item.type, name=item.name, id=item.id, season='1', episode='1') }}{% endif %}'" 
+                        <div onclick="window.location.href='{% if cat.type == 'trailer' %}{{ url_for('main.watch_trailer', det='trailer_watch', name=item.slug) }}{% else %}{{ video_url(item, season=1, episode=1) }}{% endif %}'" 
                             class="group flex flex-row items-center bg-gray-50 hover:bg-gray-100 rounded-md overflow-hidden h-20 md:h-24 lg:h-20 transition-all cursor-pointer border border-transparent hover:border-gray-200">
 
                             <div class="flex-shrink-0 w-20 h-full overflow-hidden relative">
