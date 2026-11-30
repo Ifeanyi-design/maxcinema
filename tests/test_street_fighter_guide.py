@@ -137,6 +137,34 @@ class StreetFighterGuideTests(unittest.TestCase):
         self.assertEqual(seo["type"], "video.tv_show")
         self.assertNotIn("aggregateRating", seo["schemas"][0])
 
+    def test_series_episode_seo_uses_episode_title_and_description(self):
+        series = SimpleNamespace(
+            type="series", id=85, name="Example Series", slug="example-series",
+            genres=[], image=None, year_produced=2025, description="A show-wide summary.",
+            country="US", language="en", released_date=None, rating=8.7,
+            num_votes=5000, series=None,
+        )
+        season = SimpleNamespace(season_number=2, description="A season-wide summary.", image=None)
+        episode = SimpleNamespace(
+            episode_number=3,
+            name="The Long Road",
+            description="An episode-only plot summary.",
+            released_date=None,
+        )
+
+        with self.app.test_request_context():
+            seo = build_video_seo(series, season=season, episode=episode)
+
+        self.assertIn("S2E3", seo["title"])
+        self.assertIn("The Long Road", seo["title"])
+        self.assertIn("An episode-only plot summary.", seo["description"])
+        self.assertEqual(seo["schemas"][0]["episode"]["name"], "The Long Road")
+        self.assertEqual(
+            seo["schemas"][0]["episode"]["description"],
+            "An episode-only plot summary.",
+        )
+        self.assertEqual(seo["schemas"][0]["episode"]["url"], seo["canonical"])
+
     def test_movie_seo_does_not_mark_up_third_party_vote_totals_as_site_reviews(self):
         movie = SimpleNamespace(
             type="movie", id=42, name="Example Movie", slug="example-movie",
