@@ -153,12 +153,20 @@ def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> d
     if video.type == "series":
         season_number = getattr(season, "season_number", None) or 1
         episode_number = getattr(episode, "episode_number", None) or 1
-        title = f"{video.name} Season {season_number} Episode {episode_number} | MaxCinema"
-        source_description = getattr(episode, "description", None) or getattr(season, "description", None) or video.description
-        description = (
-            f"Watch {video.name} Season {season_number}, Episode {episode_number}"
-            f" on MaxCinema. {clean_text(source_description, 100)}"
-        )
+        episode_name = clean_text(getattr(episode, "name", None), 100) or f"Episode {episode_number}"
+        episode_description = clean_text(getattr(episode, "description", None), 110)
+        title = f"{video.name} S{season_number}E{episode_number}: {episode_name} | MaxCinema"
+        if episode_description:
+            description = (
+                f"{video.name} Season {season_number} Episode {episode_number}: "
+                f"{episode_name}. {episode_description}"
+            )
+        else:
+            description = (
+                f"{video.name} Season {season_number} Episode {episode_number}: "
+                f"{episode_name}. Check episode details, release information and "
+                f"available download options on MaxCinema."
+            )
         canonical = video_url(video, season_number, episode_number)
         series_url = video_url(video, 1, 1)
         series_schema: dict[str, Any] = {
@@ -176,13 +184,14 @@ def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> d
             series_schema["numberOfEpisodes"] = video.series.num_episodes
         episode_schema: dict[str, Any] = {
             "@type": "TVEpisode",
-            "name": getattr(episode, "name", None) or f"{video.name} Season {season_number} Episode {episode_number}",
+            "name": episode_name,
+            "url": canonical,
             "episodeNumber": episode_number,
             "partOfSeason": {"@type": "TVSeason", "seasonNumber": season_number},
             "partOfSeries": {"@id": f"{series_url}#series"},
         }
-        if getattr(episode, "description", None):
-            episode_schema["description"] = clean_text(episode.description, 300)
+        if episode_description:
+            episode_schema["description"] = clean_text(episode_description, 300)
         if getattr(episode, "released_date", None):
             episode_schema["datePublished"] = episode.released_date.isoformat()
         series_schema["episode"] = episode_schema
