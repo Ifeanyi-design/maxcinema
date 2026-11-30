@@ -10,7 +10,7 @@ from flask import Flask, request, has_request_context
 from .config import Config
 from werkzeug.middleware.proxy_fix import ProxyFix
 from .extensions import db, migrate, login_manager
-from .seo import default_brand_logo, default_social_image
+from .seo import default_brand_logo, default_social_image, video_url
 
 # --- THE FIX: Force Flask to use your Domain ---
 class ForceHostMiddleware:
@@ -28,6 +28,8 @@ def create_app(config_class=Config):
     
     app = Flask(__name__)
     app.config.from_object(config_class)
+    # Keep internal movie and series links on their canonical public URLs.
+    app.jinja_env.globals["video_url"] = video_url
     
     # Initialize extensions
     db.init_app(app)
