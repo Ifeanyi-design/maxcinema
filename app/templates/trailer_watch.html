@@ -97,7 +97,7 @@
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-4">
                     {% for trailer in up_next %}
-                        <a href='{{ url_for("main.detail", det="trailer_watch", name=trailer.slug, id=trailer.id) }}' 
+                        <a href='{{ url_for("main.watch_trailer", det="trailer_watch", name=trailer.slug) }}' 
                            class="group block relative rounded-xl overflow-hidden bg-gray-200 dark:bg-[#222] aspect-[3/4] border border-transparent hover:border-[#830506]/50 transition-all">
                             <img src="{{ trailer.image }}" alt="{{ trailer.name }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy" decoding="async">
                             <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80"></div>
@@ -191,7 +191,7 @@
             <div class="flex flex-col p-4 gap-4">
                 {% for trailer in trending_trailers %}
                     <div class="group flex items-center gap-3 bg-[#222] hover:bg-[#282828] rounded-xl overflow-hidden h-20 transition-all cursor-pointer border border-white/5" 
-                        onclick="window.location.href='{{ url_for('main.detail', det='trailer_watch', name=trailer.slug, id=trailer.id) }}'">
+                        onclick="window.location.href='{{ url_for('main.watch_trailer', det='trailer_watch', name=trailer.slug) }}'">
                         <div class="w-24 h-full relative flex-shrink-0">
                             <img src="{{ trailer.image }}" alt="{{ trailer.name }}" loading="lazy" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
                         </div>
