@@ -167,7 +167,7 @@
             <h2><i class="fa-solid fa-clapperboard"></i> Movies</h2>
             <div class="link-grid">
                 {% for movie in movies %}
-                <a href="{{ url_for('main.detail', det=movie.type, name=movie.name, id=movie.id) }}" class="sitemap-card">
+                <a href="{{ video_url(movie) }}" class="sitemap-card">
                     <strong>{{ movie.name }}</strong>
                     <div class="meta-tag">
                         <span><i class="fa-regular fa-calendar"></i> {{ movie.date_added.strftime('%Y') }}</span>
@@ -182,7 +182,7 @@
             <h2><i class="fa-solid fa-tv"></i> TV Series</h2>
             <div class="link-grid">
                 {% for series in series_list %}
-                <a href="{{ url_for('main.detail', det=series.type, name=series.name, id=series.id, season=1, episode=1) }}" class="sitemap-card">
+                <a href="{{ video_url(series, season=1, episode=1) }}" class="sitemap-card">
                     <strong>{{ series.name }}</strong>
                     <div class="meta-tag">
                         <span><i class="fa-regular fa-calendar"></i> {{ series.date_added.strftime('%Y') }}</span>
@@ -197,7 +197,7 @@
             <h2><i class="fa-solid fa-film"></i> Trailers</h2>
             <div class="link-grid">
                 {% for trailer in trailers %}
-                <a href="{{ url_for('main.detail', det='trailer_watch', name=trailer.slug, id=trailer.id) }}" class="sitemap-card">
+                <a href="{{ url_for('main.watch_trailer', det='trailer_watch', name=trailer.slug) }}" class="sitemap-card">
                     <strong>{{ trailer.name }}</strong>
                     <div class="meta-tag">
                         <span><i class="fa-regular fa-clock"></i> Recent</span>
