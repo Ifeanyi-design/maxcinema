@@ -31,7 +31,7 @@
         <div id="RecentlyAddedbox" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6 py-6 bg-white px-2 border-x border-b rounded-b-lg border-gray-100">
             {% for video in videos %}
                 {# Set variables to handle both types with one HTML block #}
-                {% set detail_url = url_for('main.detail', det=video.type, name=video.name, id=video.id) if video.type == 'movie' else url_for('main.detail', det=video.type, name=video.name, id=video.id, season=1, episode=1) %}
+                {% set detail_url = video_url(video, season=1, episode=1) %}
                 
                 <div class="group relative flex flex-col bg-white rounded-lg shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100 cursor-pointer"
                      onclick="window.location.href='{{ detail_url }}'">
