@@ -145,6 +145,7 @@ def _page(
 def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> dict[str, Any]:
     """Build metadata and schema from a movie or a specific series episode."""
     genres = [genre.name for genre in (video.genres or [])]
+    page_type = "video.tv_show" if video.type == "series" else "video.movie"
     image = getattr(season, "image", None) or video.image
     year = video.year_produced
     year_label = f" ({year})" if year else ""
@@ -213,14 +214,6 @@ def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> d
             movie_schema["datePublished"] = video.released_date.isoformat()
         if video.country:
             movie_schema["countryOfOrigin"] = {"@type": "Country", "name": video.country}
-        if video.num_votes and video.num_votes > 0 and video.rating:
-            movie_schema["aggregateRating"] = {
-                "@type": "AggregateRating",
-                "ratingValue": round(video.rating, 1),
-                "ratingCount": video.num_votes,
-                "bestRating": 5,
-                "worstRating": 1,
-            }
         schemas = [
             movie_schema,
             _breadcrumb([
@@ -236,7 +229,7 @@ def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> d
         description=description,
         canonical=canonical,
         image=image,
-        page_type="video.movie",
+        page_type=page_type,
         keywords=keywords,
         schemas=schemas,
     )
