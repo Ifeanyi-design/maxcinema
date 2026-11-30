@@ -2168,7 +2168,7 @@ def live_search():
             "name": video.name,
             "image": video.image, # Ensure you have this column or use a placeholder
             "year": video.date_added.year,
-            "url": url_for('main.detail', det=video.type, name=video.slug, id=video.id, _external=True)
+            "url": video_url(video)
         })
 
     return jsonify(suggestions)
