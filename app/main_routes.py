@@ -406,7 +406,7 @@ def index(page=1):
     for v in upcoming_video_rows:
         upcoming_titles.append({
             "id": v.id,
-            "name": v.slug or v.name,
+            "name": video_slug(v),
             "title": v.name,
             "type": v.type,
             "badge": v.type,
@@ -435,7 +435,7 @@ def index(page=1):
         episode_no = ep.episode_number
         upcoming_titles.append({
             "id": parent_video.id,
-            "name": parent_video.slug or parent_video.name,
+            "name": video_slug(parent_video),
             "title": f"{parent_video.name} S{season_no}E{episode_no}",
             "type": "series",
             "badge": "Episode",
@@ -575,7 +575,7 @@ def release_calendar():
         for v in video_rows:
             merged.append({
                 "id": v.id,
-                "name": v.slug or v.name,
+                "name": video_slug(v),
                 "title": v.name,
                 "type": v.type,
                 "display_type": (v.type or "").upper(),
@@ -594,7 +594,7 @@ def release_calendar():
             episode_no = ep.episode_number
             merged.append({
                 "id": parent_video.id,
-                "name": parent_video.slug or parent_video.name,
+                "name": video_slug(parent_video),
                 "title": f"{parent_video.name} S{season_no}E{episode_no}",
                 "type": "series",
                 "display_type": "EPISODE",
@@ -1264,9 +1264,22 @@ def download_dispatcher(type, id, season=None, episode=None):
         flash("This audio version is not available yet.", "error")
         # Send user back to the movie page
         if type == 'movie':
-            return redirect(url_for('main.detail', det='movie', name=video.name, id=video.id))
+            return redirect(url_for(
+                "main.movie_details",
+                det="movie",
+                name=video_slug(video),
+                id=video.id,
+            ))
         else:
-            return redirect(url_for('main.detail', det='series', name=video.season.series.all_video.name, id=video.season.series.all_video.id, season=season, episode=episode))
+            series_video = video.season.series.all_video
+            return redirect(url_for(
+                "main.series_details",
+                det="series",
+                name=video_slug(series_video),
+                id=series_video.id,
+                season=season or 1,
+                episode=episode or 1,
+            ))
 
     # --- 4. Generate Clean Filename ---
     # Result: "[MaxCinema.name.ng]_Jujutsu-Kaisen-ENG-DUB.mp4"
@@ -1684,7 +1697,7 @@ def navbar(nav, page=1):
     label = "Latest Movies" if nav == "all_movie" else "Latest TV Series"
     seo = build_collection_seo(
         title=label,
-        description=f"Browse the latest {label.lower()} added to MaxCinema.",
+        description=f"Browse {label.lower()} added to MaxCinema.",
         canonical_path=url_for("main.navbar", nav=nav, page=page) if page > 1 else url_for("main.navbar", nav=nav),
         items=videos.items,
         keywords=[label, "movies", "TV series"],
@@ -2003,6 +2016,26 @@ def admin_uploads():
 
     return render_template("download.html", movies=movies, episodes=episodes)
 
+def _unique_sitemap_episodes(episodes):
+    """Return one sitemap row per canonical series/season/episode URL."""
+    unique = []
+    seen = set()
+    for episode in episodes:
+        season = getattr(episode, "season", None)
+        series = getattr(season, "series", None) if season else None
+        video = getattr(series, "all_video", None) if series else None
+        season_number = getattr(season, "season_number", None) if season else None
+        episode_number = getattr(episode, "episode_number", None)
+        if not video or season_number is None or episode_number is None:
+            continue
+        key = (video.id, season_number, episode_number)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(episode)
+    return unique
+
+
 @main_bp.route('/sitemap.xml')
 def sitemap():
     """
@@ -2042,6 +2075,7 @@ def sitemap():
         .limit(10000)
         .all()
     )
+    episodes = _unique_sitemap_episodes(episodes)
     trailers = Trailer.query.order_by(Trailer.date_added.desc()).limit(500).all()
 
     # 3. Render Template
