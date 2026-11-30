@@ -104,7 +104,7 @@
         </button>
     <div id="comingSoonRail" class="flex overflow-x-auto gap-3 p-3 rounded-b-2xl scrollbar-hide scroll-smooth">
         {% for u in upcoming_titles %}
-        <a href="{% if u.type == 'series' and u.season and u.episode %}{{ url_for('main.series_details', det='series', name=u.name, id=u.id, season=u.season, episode=u.episode) }}{% else %}{{ url_for('main.movie_details', det='movie', name=u.name, id=u.id) }}{% endif %}"
+        <a href="{% if u.type == 'series' %}{{ url_for('main.series_details', det='series', name=u.name, id=u.id, season=u.season or 1, episode=u.episode or 1) }}{% else %}{{ url_for('main.movie_details', det='movie', name=u.name, id=u.id) }}{% endif %}"
            class="download-ad-trigger group flex-none w-[140px] md:w-[170px] bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-lg transition-all hover:-translate-y-0.5 overflow-hidden">
             <div class="relative aspect-[2/3] bg-gray-100">
                 <img src="{{ u.image }}" alt="{{ u.name }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy">
