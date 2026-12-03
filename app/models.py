@@ -141,6 +141,10 @@ class Series(db.Model):
 
 # Season table
 class Season(db.Model):
+    __table_args__ = (
+        db.Index("ix_season_series_season", "series_id", "season_number"),
+    )
+
     id = db.Column(db.Integer, primary_key=True)
     series_id = db.Column(db.Integer, db.ForeignKey('series.id', ondelete='CASCADE'))
     season_number = db.Column(db.Integer)
@@ -163,6 +167,10 @@ class Season(db.Model):
 
 # Episode table
 class Episode(db.Model):
+    __table_args__ = (
+        db.Index("ix_episode_season_episode", "season_id", "episode_number"),
+    )
+
     id = db.Column(db.Integer, primary_key=True)
     season_id = db.Column(db.Integer, db.ForeignKey('season.id', ondelete='CASCADE'))
     episode_number = db.Column(db.Integer)
