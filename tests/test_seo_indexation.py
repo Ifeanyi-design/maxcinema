@@ -13,6 +13,8 @@ from app.extensions import db
 from app.main_routes import _sitemap_urls
 from app.models import AllVideo, Episode, Season, SeoBackfillState, Series, Trailer
 from app.seo import (
+    build_season_seo,
+    build_video_seo,
     episode_is_indexable,
     movie_is_indexable,
     season_is_indexable,
@@ -246,6 +248,64 @@ class SeoIndexationTests(unittest.TestCase):
             self.assertEqual(
                 video_entry_url(video),
                 video_url(video, season=3, episode=1),
+            )
+
+    def test_entry_url_resolves_without_preloaded_relationships(self):
+        with self.app.app_context():
+            video = self._video("beta")
+            self.assertEqual(
+                video_entry_url(video),
+                video_url(video, season=3, episode=1),
+            )
+
+    def test_series_seo_uses_real_entry_url_in_schema_and_breadcrumb(self):
+        with self.app.app_context():
+            video = self._video("beta")
+            season = db.session.get(Season, self.ids["beta_season"])
+            episode = db.session.query(Episode).filter_by(
+                season_id=season.id, episode_number=1
+            ).one()
+            seo = build_video_seo(video, season=season, episode=episode)
+            series_schema = next(
+                schema for schema in seo["schemas"] if schema.get("@type") == "TVSeries"
+            )
+            breadcrumb = next(
+                schema for schema in seo["schemas"]
+                if schema.get("@type") == "BreadcrumbList"
+            )
+            expected = video_url(video, season=3, episode=1)
+            self.assertEqual(series_schema["@id"], f"{expected}#series")
+            self.assertEqual(
+                series_schema["episode"]["partOfSeries"]["@id"],
+                f"{expected}#series",
+            )
+            self.assertEqual(
+                breadcrumb["itemListElement"][-1]["item"],
+                expected,
+            )
+            self.assertNotIn("/s1/e1/", series_schema["@id"])
+
+    def test_season_seo_uses_real_entry_url_in_parent_breadcrumb(self):
+        with self.app.app_context():
+            video = self._video("beta")
+            season = db.session.get(Season, self.ids["beta_season"])
+            episodes = list(season.episodes)
+            seo = build_season_seo(video, season, episodes)
+            season_schema = next(
+                schema for schema in seo["schemas"] if schema.get("@type") == "TVSeason"
+            )
+            breadcrumb = next(
+                schema for schema in seo["schemas"]
+                if schema.get("@type") == "BreadcrumbList"
+            )
+            expected = video_url(video, season=3, episode=1)
+            self.assertEqual(
+                season_schema["partOfSeries"]["@id"],
+                f"{expected}#series",
+            )
+            self.assertEqual(
+                breadcrumb["itemListElement"][-2]["item"],
+                expected,
             )
 
     def test_nonexistent_s1e1_url_is_404(self):
