@@ -8,6 +8,7 @@ already manage in ``AllVideo``, ``Genre``, ``Season``, and ``Episode``.
 from __future__ import annotations
 
 import re
+from datetime import date, timedelta
 from html import unescape
 from pathlib import Path
 from typing import Any, Iterable
@@ -15,6 +16,7 @@ from urllib.parse import urljoin
 
 from flask import current_app, url_for
 from slugify import slugify
+from sqlalchemy import inspect as sa_inspect
 
 
 DEFAULT_SOCIAL_IMAGE = "https://i.imgur.com/Ch4SMwG.png"
@@ -89,6 +91,201 @@ def video_url(video: Any, season: int | None = None, episode: int | None = None)
     )
 
 
+def season_url(video: Any, season: int) -> str:
+    """Canonical URL for a season hub page."""
+    return absolute_url(
+        url_for(
+            "main.season_details",
+            name=video_slug(video),
+            id=video.id,
+            season=int(season),
+        )
+    )
+
+
+def _relationship_loaded(instance: Any, name: str) -> bool:
+    """True when an ORM relationship is already in memory (never queries)."""
+    try:
+        return name not in sa_inspect(instance).unloaded
+    except Exception:
+        return False
+
+
+def video_entry_url(video: Any) -> str:
+    """Canonical entry URL that actually exists for this title.
+
+    ``video_url`` assumes a series starts at S1E1, but some imports only
+    contain later seasons. This prefers the first available season/episode
+    when the relationships are already loaded, and otherwise falls back to
+    the standard URL (which the detail route redirects to the real entry).
+    It never triggers a lazy load, so listing pages do not become N+1.
+    """
+    if getattr(video, "type", None) != "series":
+        return video_url(video)
+    if not _relationship_loaded(video, "series"):
+        return video_url(video)
+    series = getattr(video, "series", None)
+    if series is None or not _relationship_loaded(series, "seasons"):
+        return video_url(video)
+    ordered_seasons = sorted(
+        series.seasons, key=lambda item: (item.season_number or 0, item.id or 0)
+    )
+    for season in ordered_seasons:
+        if not _relationship_loaded(season, "episodes"):
+            continue
+        ordered_episodes = sorted(
+            season.episodes, key=lambda item: (item.episode_number or 0, item.id or 0)
+        )
+        if ordered_episodes:
+            return video_url(
+                video, season.season_number, ordered_episodes[0].episode_number
+            )
+    return video_url(video)
+
+
+def _config_int(name: str, default: int) -> int:
+    try:
+        return int(current_app.config.get(name, default))
+    except (TypeError, ValueError):
+        return int(default)
+
+
+def text_length(value: Any) -> int:
+    """Length of user-visible text, ignoring markup and extra whitespace."""
+    return len(clean_text(value, 20000))
+
+
+def has_playable_source(item: Any) -> bool:
+    """True when a page has something a visitor can actually watch or download."""
+    if item is None:
+        return False
+    for attr in (
+        "download_link",
+        "dub_download_link",
+        "backup_link",
+        "video_360p",
+        "video_480p",
+        "video_720p",
+        "video_1080p",
+    ):
+        value = getattr(item, attr, None)
+        if isinstance(value, str) and value.strip():
+            return True
+    qualities = getattr(item, "video_qualities", None)
+    if isinstance(qualities, dict) and any(
+        isinstance(value, str) and value.strip() for value in qualities.values()
+    ):
+        return True
+    return bool(getattr(item, "storage_server_id", None))
+
+
+def series_description_ok(video: Any) -> bool:
+    minimum = _config_int("SEO_SERIES_MIN_DESCRIPTION", 80)
+    return text_length(getattr(video, "description", None)) >= minimum
+
+
+def episode_synopsis_ok(episode: Any) -> bool:
+    minimum = _config_int("SEO_EPISODE_MIN_SYNOPSIS", 80)
+    return text_length(getattr(episode, "description", None)) >= minimum
+
+
+def movie_is_indexable(video: Any) -> bool:
+    """Movies deserve an index entry when the page is more than a shell.
+
+    A download source is a bonus, not a requirement: upcoming titles (for
+    example Avengers: Doomsday) should be discoverable before release, and a
+    released movie whose link is temporarily unavailable can still be useful.
+    Placeholder pages with a stub description and no real metadata stay out.
+    """
+    if video is None:
+        return False
+    minimum = _config_int("SEO_MOVIE_MIN_DESCRIPTION", 60)
+    if text_length(getattr(video, "description", None)) < minimum:
+        return False
+    metadata_attrs = (
+        "released_date",
+        "year_produced",
+        "image",
+        "length",
+        "cast",
+        "country",
+        "language",
+    )
+    has_metadata = any(getattr(video, attr, None) for attr in metadata_attrs)
+    has_metadata = has_metadata or bool(getattr(video, "genres", None))
+    return has_metadata or has_playable_source(video)
+
+
+def episode_is_indexable(video: Any, season: Any, episode: Any) -> bool:
+    """Indexing policy for the long tail of series episode URLs.
+
+    The site can have thousands of near-identical episode pages. Only pages
+    with enough unique, useful content stay indexable; the rest remain
+    reachable and crawlable through ``noindex,follow``.
+
+    A missing download source is not disqualifying by itself: an episode with
+    a substantial synopsis, accurate metadata and working season navigation
+    still helps visitors. Empty or placeholder pages stay out.
+
+    Modes (``SEO_EPISODE_INDEX_MODE``):
+      * ``all`` (default): every episode that passes the content checks.
+      * ``recent``: additionally limits the long tail by air date.
+      * ``strict``: only the series entry page (and trending/featured series).
+
+    The age check in ``recent`` mode only applies when an air date is known;
+    undated legacy rows are judged by their content instead of being treated
+    as old.
+    """
+    if video is None or episode is None:
+        return False
+    if not series_description_ok(video):
+        return False
+    if not episode_synopsis_ok(episode):
+        return False
+
+    mode = (current_app.config.get("SEO_EPISODE_INDEX_MODE") or "all").strip().lower()
+    if mode == "all":
+        return True
+
+    season_number = getattr(season, "season_number", None)
+    episode_number = getattr(episode, "episode_number", None)
+    is_series_entry = season_number == 1 and episode_number == 1
+    is_priority = bool(
+        getattr(video, "trending", False) or getattr(video, "featured", False)
+    )
+
+    if mode == "strict":
+        return is_series_entry or is_priority
+
+    if is_series_entry or is_priority:
+        return True
+
+    released = (
+        getattr(episode, "released_date", None)
+        or getattr(season, "release_date", None)
+    )
+    if not released:
+        return True
+    max_age = _config_int("SEO_EPISODE_MAX_AGE_DAYS", 730)
+    return released >= (date.today() - timedelta(days=max_age))
+
+
+def season_is_indexable(video: Any, season: Any, episodes: Iterable[Any]) -> bool:
+    """Season hubs carry the episode list and are useful for completed shows."""
+    if video is None or season is None:
+        return False
+    if not series_description_ok(video):
+        return False
+    episode_list = list(episodes)
+    if not episode_list:
+        return False
+    if text_length(getattr(season, "description", None)) >= _config_int(
+        "SEO_EPISODE_MIN_SYNOPSIS", 80
+    ):
+        return True
+    return any(episode_synopsis_ok(episode) for episode in episode_list)
+
+
 def _keywords(values: Iterable[Any]) -> str:
     seen: set[str] = set()
     result: list[str] = []
@@ -146,7 +343,11 @@ def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> d
     """Build metadata and schema from a movie or a specific series episode."""
     genres = [genre.name for genre in (video.genres or [])]
     page_type = "video.tv_show" if video.type == "series" else "video.movie"
-    image = getattr(season, "image", None) or video.image
+    image = (
+        getattr(episode, "thumb_720p", None)
+        or getattr(season, "image", None)
+        or video.image
+    )
     year = video.year_produced
     year_label = f" ({year})" if year else ""
 
@@ -192,6 +393,9 @@ def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> d
         }
         if episode_description:
             episode_schema["description"] = clean_text(episode_description, 300)
+        episode_image = getattr(episode, "thumb_720p", None) or image
+        if episode_image:
+            episode_schema["image"] = absolute_url(episode_image, default_social_image())
         if getattr(episode, "released_date", None):
             episode_schema["datePublished"] = episode.released_date.isoformat()
         series_schema["episode"] = episode_schema
@@ -204,6 +408,11 @@ def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> d
             ]),
         ]
         keywords = ["MaxCinema", video.name, "TV series", "Season", f"Season {season_number}", f"Episode {episode_number}", *genres, video.country, video.language]
+        robots = (
+            "index,follow,max-image-preview:large"
+            if episode_is_indexable(video, season, episode)
+            else "noindex,follow"
+        )
     else:
         title = f"{video.name}{year_label} | MaxCinema"
         description = f"Watch {video.name}{year_label} on MaxCinema. {clean_text(video.description, 105)}"
@@ -232,6 +441,11 @@ def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> d
             ]),
         ]
         keywords = ["MaxCinema", video.name, "movie", year, *genres, video.country, video.language]
+        robots = (
+            "index,follow,max-image-preview:large"
+            if movie_is_indexable(video)
+            else "noindex,follow"
+        )
 
     return _page(
         title=title,
@@ -241,6 +455,91 @@ def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> d
         page_type=page_type,
         keywords=keywords,
         schemas=schemas,
+        robots=robots,
+    )
+
+
+def build_season_seo(
+    video: Any,
+    season: Any,
+    episodes: Iterable[Any],
+) -> dict[str, Any]:
+    """Metadata for a season hub page that lists every episode in the season."""
+    episode_list = list(episodes)
+    season_number = getattr(season, "season_number", None) or 1
+    canonical = season_url(video, season_number)
+    series_canonical = video_url(video)
+    season_description = clean_text(getattr(season, "description", None), 160)
+    if season_description:
+        description = f"{video.name} Season {season_number}: {season_description}"
+    else:
+        description = (
+            f"Browse all {len(episode_list)} episodes of {video.name} Season "
+            f"{season_number} with episode titles, air dates, synopses and "
+            "download options on MaxCinema."
+        )
+
+    list_entries = []
+    for position, item in enumerate(episode_list[:100], start=1):
+        episode_number = getattr(item, "episode_number", None)
+        if not episode_number:
+            continue
+        list_entries.append({
+            "@type": "ListItem",
+            "position": position,
+            "url": video_url(video, season=season_number, episode=episode_number),
+            "name": getattr(item, "name", None) or f"Episode {episode_number}",
+        })
+
+    season_schema: dict[str, Any] = {
+        "@context": "https://schema.org",
+        "@type": "TVSeason",
+        "@id": f"{canonical}#season",
+        "name": f"{video.name} Season {season_number}",
+        "url": canonical,
+        "seasonNumber": season_number,
+        "numberOfEpisodes": len(episode_list),
+        "partOfSeries": {"@id": f"{series_canonical}#series", "name": video.name},
+    }
+    season_image = getattr(season, "image", None) or video.image
+    if season_image:
+        season_schema["image"] = absolute_url(season_image, default_social_image())
+    if getattr(season, "release_date", None):
+        season_schema["startDate"] = season.release_date.isoformat()
+
+    schemas: list[dict[str, Any]] = [
+        season_schema,
+        _breadcrumb([
+            ("Home", absolute_url("/")),
+            ("Series", absolute_url("/nav/all_series")),
+            (video.name, series_canonical),
+            (f"Season {season_number}", canonical),
+        ]),
+    ]
+    if list_entries:
+        schemas.append({
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            "name": f"{video.name} Season {season_number} Episodes",
+            "itemListElement": list_entries,
+        })
+
+    return _page(
+        title=f"{video.name} Season {season_number} Episodes | MaxCinema",
+        description=description,
+        canonical=canonical,
+        image=season_image,
+        page_type="video.tv_show",
+        keywords=[
+            "MaxCinema", video.name, "TV series", f"Season {season_number}",
+            "episode list", *[genre.name for genre in (video.genres or [])],
+        ],
+        schemas=schemas,
+        robots=(
+            "index,follow,max-image-preview:large"
+            if season_is_indexable(video, season, episode_list)
+            else "noindex,follow"
+        ),
     )
 
 

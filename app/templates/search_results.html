@@ -50,7 +50,7 @@
         {% if videos.items %}
             <div id="RecentlyAddedbox" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6 py-8 bg-[#1a1a1a] px-4 border-x border-b rounded-b-2xl border-white/5 shadow-2xl">
                 {% for video in videos.items %}
-                    {% set detail_url = video_url(video, season=1, episode=1) %}
+                    {% set detail_url = video_entry_url(video) %}
                     
                     <a class="group download-ad-trigger relative flex flex-col bg-[#222] rounded-xl overflow-hidden border border-white/5 hover:border-[#830506]/50 transition-all duration-500"
                          href="{{ detail_url }}">

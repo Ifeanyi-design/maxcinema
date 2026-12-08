@@ -10,7 +10,7 @@ from flask import Flask, request, has_request_context
 from .config import Config
 from werkzeug.middleware.proxy_fix import ProxyFix
 from .extensions import db, migrate, login_manager
-from .seo import default_brand_logo, default_social_image, video_url
+from .seo import default_brand_logo, default_social_image, season_url, video_entry_url, video_url
 
 # --- THE FIX: Force Flask to use your Domain ---
 class ForceHostMiddleware:
@@ -30,6 +30,8 @@ def create_app(config_class=Config):
     app.config.from_object(config_class)
     # Keep internal movie and series links on their canonical public URLs.
     app.jinja_env.globals["video_url"] = video_url
+    app.jinja_env.globals["video_entry_url"] = video_entry_url
+    app.jinja_env.globals["season_url"] = season_url
     
     # Initialize extensions
     db.init_app(app)
@@ -257,6 +259,9 @@ ad_configuration=ad_configuration,
 
     from .sports.cli import sports_cli
     app.cli.add_command(sports_cli)
+
+    from .seo_maintenance import seo_cli
+    app.cli.add_command(seo_cli)
 
     from .agent_api import agent_api_bp
     app.register_blueprint(agent_api_bp)

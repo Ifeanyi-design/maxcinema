@@ -1,48 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-
-  {% for url in static_urls %}
+{% for item in urls %}
   <url>
-    <loc>{{ url.loc }}</loc>
-    <changefreq>daily</changefreq>
-    <priority>{{ url.priority }}</priority>
+    <loc>{{ item.loc }}</loc>
+    {% if item.lastmod %}<lastmod>{{ item.lastmod }}</lastmod>{% endif %}
+    {% if item.changefreq %}<changefreq>{{ item.changefreq }}</changefreq>{% endif %}
+    {% if item.priority %}<priority>{{ item.priority }}</priority>{% endif %}
   </url>
-  {% endfor %}
-
-  {% for movie in movies %}
-  <url>
-    <loc>{{ video_url(movie) }}</loc>
-    <lastmod>{{ (movie.updated_at or movie.date_added).strftime('%Y-%m-%d') if (movie.updated_at or movie.date_added) else '2025-01-01' }}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  {% endfor %}
-
-  {% for item in series_list %}
-  <url>
-    <loc>{{ video_url(item, season=1, episode=1) }}</loc>
-    <lastmod>{{ (item.updated_at or item.date_added).strftime('%Y-%m-%d') if (item.updated_at or item.date_added) else '2025-01-01' }}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  {% endfor %}
-
-  {% for episode in episodes %}
-  {% set series_video = episode.season.series.all_video %}
-  <url>
-    <loc>{{ video_url(series_video, season=episode.season.season_number, episode=episode.episode_number) }}</loc>
-    <lastmod>{{ (episode.updated_at or episode.date_added).strftime('%Y-%m-%d') if (episode.updated_at or episode.date_added) else '2025-01-01' }}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  {% endfor %}
-
-  {% for trailer in trailers %}
-  <url>
-    <loc>{{ url_for('main.watch_trailer', det='trailer_watch', name=trailer.slug, _external=False) }}</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  {% endfor %}
-
+{% endfor %}
 </urlset>

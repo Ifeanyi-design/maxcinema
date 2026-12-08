@@ -7,6 +7,14 @@ basedir = os.path.abspath(os.path.dirname(__file__))
 root_dir = os.path.dirname(basedir)
 
 
+def _env_int(name, default):
+    """Read an integer env var without letting a typo break the boot."""
+    try:
+        return int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return int(default)
+
+
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY")
     if not SECRET_KEY:
@@ -106,6 +114,20 @@ class Config:
     SPORTS_APIFOOTBALL_KEY = os.environ.get("SPORTS_APIFOOTBALL_KEY")
     SPORTS_APIFOOTBALL_HOST = os.environ.get("SPORTS_APIFOOTBALL_HOST", "https://v3.football.api-sports.io")
     SPORTS_APIFOOTBALL_RAPIDAPI_HOST = os.environ.get("SPORTS_APIFOOTBALL_RAPIDAPI_HOST")
+
+    # ---- Technical SEO / indexation policy ----
+    # `all` (default) keeps every episode that has a substantial synopsis and
+    # a real series description indexable, regardless of age or whether a
+    # download link is available yet. `recent` adds an optional air-date
+    # cutoff, and `strict` keeps only the series entry page plus
+    # trending/featured shows. Thin or empty pages stay crawlable but receive
+    # a noindex tag in every mode.
+    SEO_EPISODE_INDEX_MODE = (os.environ.get("SEO_EPISODE_INDEX_MODE") or "all").strip().lower()
+    SEO_EPISODE_MAX_AGE_DAYS = _env_int("SEO_EPISODE_MAX_AGE_DAYS", 730)
+    SEO_EPISODE_MIN_SYNOPSIS = _env_int("SEO_EPISODE_MIN_SYNOPSIS", 80)
+    SEO_SERIES_MIN_DESCRIPTION = _env_int("SEO_SERIES_MIN_DESCRIPTION", 80)
+    SEO_MOVIE_MIN_DESCRIPTION = _env_int("SEO_MOVIE_MIN_DESCRIPTION", 60)
+    SEO_SITEMAP_CACHE_TTL = _env_int("SEO_SITEMAP_CACHE_TTL", 3600)
 
     BYTESCALE_API_KEY = os.environ.get("BYTESCALE_API_KEY", "")
     BYTESCALE_ACCOUNT_ID = os.environ.get("BYTESCALE_ACCOUNT_ID", "")

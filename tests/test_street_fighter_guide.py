@@ -2,6 +2,7 @@ import json
 import os
 import re
 import unittest
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -11,8 +12,12 @@ from flask import render_template_string, url_for
 
 from app import create_app
 from app.extensions import db
-from app.seo import build_video_seo
-from app.main_routes import _unique_sitemap_episodes
+from app.seo import (
+    build_video_seo,
+    episode_is_indexable,
+    movie_is_indexable,
+    season_is_indexable,
+)
 
 
 class GuideTestConfig:
@@ -179,17 +184,151 @@ class StreetFighterGuideTests(unittest.TestCase):
         self.assertEqual(seo["type"], "video.movie")
         self.assertNotIn("aggregateRating", seo["schemas"][0])
 
-    def test_sitemap_episode_rows_are_deduplicated_by_canonical_episode_url(self):
-        video = SimpleNamespace(id=9)
-        series = SimpleNamespace(all_video=video)
-        season = SimpleNamespace(series=series, season_number=2)
-        first = SimpleNamespace(season=season, episode_number=4, marker="newest")
-        duplicate = SimpleNamespace(season=season, episode_number=4, marker="older")
-        distinct = SimpleNamespace(season=season, episode_number=5, marker="different")
+    def test_episode_index_policy_keeps_useful_episodes_and_drops_thin_ones(self):
+        video = SimpleNamespace(
+            type="series", id=84, name="Example Series", slug="example-series",
+            genres=[], image=None, year_produced=2025,
+            description="A sufficiently long show summary " * 3,
+            country="US", language="en", released_date=None,
+            series=None,
+        )
+        old_release = date.today() - timedelta(days=900)
 
-        rows = _unique_sitemap_episodes([first, duplicate, distinct])
+        def episode(number, **overrides):
+            values = {
+                "episode_number": number,
+                "name": "Episode",
+                "description": "A sufficiently long episode synopsis " * 3,
+                "released_date": date.today(),
+                "download_link": "https://example.test/episode.mp4",
+                "coming_soon": False,
+            }
+            values.update(overrides)
+            return SimpleNamespace(**values)
 
-        self.assertEqual(rows, [first, distinct])
+        with self.app.test_request_context():
+            # Default `all` mode: age and a missing source are not disqualifying.
+            self.assertTrue(
+                episode_is_indexable(
+                    video, SimpleNamespace(season_number=2),
+                    episode(2, released_date=old_release),
+                )
+            )
+            self.assertTrue(
+                episode_is_indexable(
+                    video, SimpleNamespace(season_number=2),
+                    episode(4, download_link=None),
+                )
+            )
+            self.assertTrue(
+                episode_is_indexable(
+                    video, SimpleNamespace(season_number=2),
+                    episode(5, released_date=None),
+                )
+            )
+            # Placeholder synopsis stays out in every mode.
+            self.assertFalse(
+                episode_is_indexable(
+                    video, SimpleNamespace(season_number=2),
+                    episode(3, description="Too short"),
+                )
+            )
+
+            # Optional `recent` mode still applies an age cutoff when a date
+            # is known, but never treats an unknown date as old.
+            self.app.config["SEO_EPISODE_INDEX_MODE"] = "recent"
+            try:
+                self.assertFalse(
+                    episode_is_indexable(
+                        video, SimpleNamespace(season_number=2),
+                        episode(2, released_date=old_release),
+                    )
+                )
+                self.assertTrue(
+                    episode_is_indexable(
+                        video, SimpleNamespace(season_number=1),
+                        episode(1, released_date=old_release),
+                    )
+                )
+                self.assertTrue(
+                    episode_is_indexable(
+                        video, SimpleNamespace(season_number=2, release_date=None),
+                        episode(5, released_date=None),
+                    )
+                )
+                self.assertFalse(
+                    episode_is_indexable(
+                        video, SimpleNamespace(season_number=2, release_date=old_release),
+                        episode(6, released_date=None),
+                    )
+                )
+            finally:
+                self.app.config["SEO_EPISODE_INDEX_MODE"] = "all"
+
+    def test_movie_and_season_index_policies_require_content(self):
+        video = SimpleNamespace(
+            type="series", id=84, name="Example Series", slug="example-series",
+            genres=[], image=None, year_produced=2025,
+            description="A sufficiently long show summary " * 3,
+            country="US", language="en", released_date=None,
+            series=None,
+        )
+        with self.app.test_request_context():
+            # Upcoming movie without a download link, but with real metadata.
+            self.assertTrue(
+                movie_is_indexable(SimpleNamespace(
+                    type="movie", coming_soon=True,
+                    description="A sufficiently long movie overview " * 3,
+                    released_date=date.today() + timedelta(days=60),
+                    year_produced=2026, image="https://example.test/poster.jpg",
+                    genres=[], download_link=None,
+                ))
+            )
+            # Released but temporarily unlinked, with metadata, still useful.
+            self.assertTrue(
+                movie_is_indexable(SimpleNamespace(
+                    type="movie", coming_soon=False,
+                    description="A sufficiently long movie overview " * 3,
+                    released_date=date.today() - timedelta(days=30),
+                    year_produced=2025, image=None, genres=[], download_link=None,
+                ))
+            )
+            self.assertFalse(
+                movie_is_indexable(SimpleNamespace(
+                    type="movie", coming_soon=False,
+                    description="Short", download_link="https://example.test/movie.mp4",
+                ))
+            )
+            # Placeholder description with default metadata stays out.
+            self.assertFalse(
+                movie_is_indexable(SimpleNamespace(
+                    type="movie", coming_soon=True,
+                    description="A sufficiently long movie overview " * 3,
+                    released_date=None, year_produced=None, image=None,
+                    genres=[], download_link=None,
+                ))
+            )
+            season_with_copy = SimpleNamespace(
+                description="A sufficiently long season overview " * 3
+            )
+            season_without_copy = SimpleNamespace(description=None)
+            episode = SimpleNamespace(
+                episode_number=1,
+                description="A sufficiently long episode synopsis " * 3,
+                download_link="https://example.test/episode.mp4",
+                released_date=date.today(),
+                coming_soon=False,
+            )
+            self.assertTrue(
+                season_is_indexable(video, season_with_copy, [episode])
+            )
+            # One substantial episode is enough; no two-episode minimum.
+            self.assertTrue(
+                season_is_indexable(video, season_without_copy, [episode])
+            )
+            self.assertFalse(
+                season_is_indexable(video, season_without_copy, [])
+            )
 
     def test_global_adsterra_script_urls_come_from_environment(self):
         with patch.dict(

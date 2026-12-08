@@ -29,7 +29,7 @@
                 </div>
                 <div class="ml-auto hidden md:block">
                     <span class="bg-[#830506]/10 text-[#830506] border border-[#830506]/20 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">
-                        Release: {{trailer.release_date.strftime('%Y')}}
+                        Release: {{ trailer.release_date.strftime('%Y') if trailer.release_date else (trailer.release_year or '') }}
                     </span>
                 </div>
             </div>
@@ -56,7 +56,7 @@
             <div class="flex flex-col md:flex-row md:items-center justify-between p-6 bg-gray-50 dark:bg-[#222] rounded-2xl border border-gray-100 dark:border-white/5 gap-4">
                 <div>
                     <p class="text-[10px] font-black uppercase text-gray-400 tracking-[0.2em] mb-1">Cinema Debut</p>
-                    <p class="text-xl font-black text-gray-900 dark:text-white italic">{{trailer.release_date.strftime("%B %d, %Y")}}</p>
+                    {% if trailer.release_date %}<p class="text-xl font-black text-gray-900 dark:text-white italic">{{trailer.release_date.strftime("%B %d, %Y")}}</p>{% endif %}
                 </div>
                 <div class="flex gap-2">
                     <button id="shareBtn" class="bg-[#830506] text-white px-6 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-black transition-all">
