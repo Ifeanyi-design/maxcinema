@@ -11,7 +11,7 @@ from app import create_app
 import app.main_routes as main_routes
 from app.extensions import db
 from app.main_routes import _sitemap_urls
-from app.models import AllVideo, Episode, Season, SeoBackfillState, Series, Trailer
+from app.models import AllVideo, Episode, Genre, Season, SeoBackfillState, Series, Trailer
 from app.seo import (
     build_season_seo,
     build_video_seo,
@@ -69,7 +69,7 @@ class SeoIndexationTests(unittest.TestCase):
             description=LONG, tmdb_id=1001,
         )
         beta = AllVideo(
-            name="Beta Show", slug="beta-show", type="series", active=True,
+            name="Beta Show", slug="beta-show", type="series", active=True, featured=True, trending=True,
             description=LONG, tmdb_id=1002,
         )
         single = AllVideo(
@@ -91,8 +91,11 @@ class SeoIndexationTests(unittest.TestCase):
             name="Mystery Placeholder", slug="mystery-placeholder", type="movie",
             active=True, description="Coming soon",
         )
+        action = Genre(name="Action")
+        beta.genres.append(action)
+        good_movie.genres.append(action)
         db.session.add_all([
-            alpha, beta, single, good_movie, unlinked_movie, placeholder_movie,
+            action, alpha, beta, single, good_movie, unlinked_movie, placeholder_movie,
         ])
         db.session.commit()
 
@@ -307,6 +310,25 @@ class SeoIndexationTests(unittest.TestCase):
                 breadcrumb["itemListElement"][-2]["item"],
                 expected,
             )
+
+    def test_listing_and_related_pages_link_to_later_season_entry(self):
+        expected_path = f"/download/series/beta-show/s3/e1/{self.ids['beta']}"
+        paths = [
+            "/",
+            "/featured",
+            "/genre/series/Action",
+            "/search_result?search=Beta",
+            "/trending",
+            "/nav/all_series",
+            "/sitemap",
+            f"/download/movie/avengers-doomsday/{self.ids['good_movie']}",
+        ]
+        for path in paths:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200, response.get_data(as_text=True)[:500])
+                html = response.get_data(as_text=True)
+                self.assertIn(expected_path, html)
 
     def test_nonexistent_s1e1_url_is_404(self):
         response = self.client.get(
