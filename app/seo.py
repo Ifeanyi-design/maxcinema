@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import urljoin
 
-from flask import current_app, g, url_for
+from flask import current_app, g, has_request_context, url_for
 from slugify import slugify
 from sqlalchemy import case, func
 
@@ -112,9 +112,10 @@ def _series_entry_points() -> dict[int, tuple[int | None, int | None]]:
     a series whose first season is empty still links to its first real episode.
     """
     cache_key = "_maxcinema_series_entry_points"
-    cached = getattr(g, cache_key, None)
-    if cached is not None:
-        return cached
+    if has_request_context():
+        cached = getattr(g, cache_key, None)
+        if cached is not None:
+            return cached
 
     from .extensions import db
     from .models import AllVideo, Episode, Season, Series
@@ -155,7 +156,8 @@ def _series_entry_points() -> dict[int, tuple[int | None, int | None]]:
         row.video_id: (row.season_number, row.episode_number)
         for row in rows
     }
-    setattr(g, cache_key, entry_points)
+    if has_request_context():
+        setattr(g, cache_key, entry_points)
     return entry_points
 
 
