@@ -167,6 +167,7 @@ class SeoIndexationTests(unittest.TestCase):
             "unlinked_movie": unlinked_movie.id,
             "placeholder_movie": placeholder_movie.id,
             "alpha_season": alpha_season.id,
+            "beta_season": beta_season.id,
             "single_season": single_season.id,
             "alpha_episode_1": alpha_episodes[0].id,
             "alpha_episode_2": alpha_episodes[1].id,
