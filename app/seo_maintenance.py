@@ -375,10 +375,14 @@ def run_tmdb_backfill(
         if dry_run:
             db.session.rollback()
         else:
-            _finish_job("done", stats)
+            # Successful series may already have been committed. The backfill
+            # only fills empty fields, so retrying after a partial failure is
+            # safe and lets transient TMDB/API errors recover on the next run.
+            final_status = "failed" if stats["errors"] else "done"
+            _finish_job(final_status, stats)
         log("info", "TMDB backfill complete (dry_run=%s): %s", dry_run, stats)
         return {
-            "ok": True,
+            "ok": stats["errors"] == 0,
             "dry_run": dry_run,
             "stats": stats,
             "proposed_changes": proposals,
