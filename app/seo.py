@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import urljoin
 
-from flask import current_app, url_for
+from flask import current_app, g, url_for
 from slugify import slugify
-from sqlalchemy import inspect as sa_inspect
+from sqlalchemy import case, func
 
 
 DEFAULT_SOCIAL_IMAGE = "https://i.imgur.com/Ch4SMwG.png"
@@ -103,44 +103,82 @@ def season_url(video: Any, season: int) -> str:
     )
 
 
-def _relationship_loaded(instance: Any, name: str) -> bool:
-    """True when an ORM relationship is already in memory (never queries)."""
-    try:
-        return name not in sa_inspect(instance).unloaded
-    except Exception:
-        return False
+def _series_entry_points() -> dict[int, tuple[int | None, int | None]]:
+    """Load the first real episode (or first season) for every active series once per request.
+
+    A window query returns one compact row per series. This avoids both the
+    broken S1E1 fallback and per-card lazy-load/N+1 queries in listing pages.
+    Episode-bearing seasons are preferred over seasons with no episodes, so
+    a series whose first season is empty still links to its first real episode.
+    """
+    cache_key = "_maxcinema_series_entry_points"
+    cached = getattr(g, cache_key, None)
+    if cached is not None:
+        return cached
+
+    from .extensions import db
+    from .models import AllVideo, Episode, Season, Series
+
+    ranked = (
+        db.session.query(
+            AllVideo.id.label("video_id"),
+            Season.season_number.label("season_number"),
+            Episode.episode_number.label("episode_number"),
+            func.row_number().over(
+                partition_by=AllVideo.id,
+                order_by=(
+                    case((Episode.id.is_(None), 1), else_=0).asc(),
+                    Season.season_number.asc(),
+                    Episode.episode_number.asc(),
+                    Season.id.asc(),
+                    Episode.id.asc(),
+                ),
+            ).label("entry_rank"),
+        )
+        .select_from(AllVideo)
+        .outerjoin(Series, Series.all_video_id == AllVideo.id)
+        .outerjoin(Season, Season.series_id == Series.id)
+        .outerjoin(Episode, Episode.season_id == Season.id)
+        .filter(AllVideo.type == "series", AllVideo.active.is_(True))
+        .subquery()
+    )
+    rows = (
+        db.session.query(
+            ranked.c.video_id,
+            ranked.c.season_number,
+            ranked.c.episode_number,
+        )
+        .filter(ranked.c.entry_rank == 1)
+        .all()
+    )
+    entry_points = {
+        row.video_id: (row.season_number, row.episode_number)
+        for row in rows
+    }
+    setattr(g, cache_key, entry_points)
+    return entry_points
 
 
 def video_entry_url(video: Any) -> str:
-    """Canonical entry URL that actually exists for this title.
-
-    ``video_url`` assumes a series starts at S1E1, but some imports only
-    contain later seasons. This prefers the first available season/episode
-    when the relationships are already loaded, and otherwise falls back to
-    the standard URL (which the detail route redirects to the real entry).
-    It never triggers a lazy load, so listing pages do not become N+1.
-    """
+    """Return a real entry URL for a movie or series without per-card queries."""
     if getattr(video, "type", None) != "series":
         return video_url(video)
-    if not _relationship_loaded(video, "series"):
-        return video_url(video)
-    series = getattr(video, "series", None)
-    if series is None or not _relationship_loaded(series, "seasons"):
-        return video_url(video)
-    ordered_seasons = sorted(
-        series.seasons, key=lambda item: (item.season_number or 0, item.id or 0)
+
+    season_number, episode_number = _series_entry_points().get(
+        video.id, (None, None)
     )
-    for season in ordered_seasons:
-        if not _relationship_loaded(season, "episodes"):
-            continue
-        ordered_episodes = sorted(
-            season.episodes, key=lambda item: (item.episode_number or 0, item.id or 0)
-        )
-        if ordered_episodes:
-            return video_url(
-                video, season.season_number, ordered_episodes[0].episode_number
-            )
-    return video_url(video)
+    if season_number is not None and episode_number is not None:
+        return video_url(video, int(season_number), int(episode_number))
+    if season_number is not None:
+        # A season with no imported episodes is still a valid, useful landing
+        # page (it will remain noindex until its content qualifies).
+        return season_url(video, int(season_number))
+
+    # The series has no season/episode data yet. Keep the card usable without
+    # inventing an S1E1 URL that the detail route correctly returns as 404.
+    return absolute_url(
+        url_for("main.movie_download_page", slug=video_slug(video))
+    )
 
 
 def _config_int(name: str, default: int) -> int:
@@ -207,6 +245,7 @@ def movie_is_indexable(video: Any) -> bool:
         "year_produced",
         "image",
         "length",
+        "star_cast",
         "cast",
         "country",
         "language",
@@ -369,7 +408,7 @@ def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> d
                 f"available download options on MaxCinema."
             )
         canonical = video_url(video, season_number, episode_number)
-        series_url = video_url(video, 1, 1)
+        series_url = video_entry_url(video)
         series_schema: dict[str, Any] = {
             "@context": "https://schema.org",
             "@type": "TVSeries",
@@ -404,7 +443,7 @@ def build_video_seo(video: Any, *, season: Any = None, episode: Any = None) -> d
             _breadcrumb([
                 ("Home", absolute_url("/")),
                 ("Series", absolute_url("/nav/all_series")),
-                (video.name, canonical),
+                (video.name, series_url),
             ]),
         ]
         keywords = ["MaxCinema", video.name, "TV series", "Season", f"Season {season_number}", f"Episode {episode_number}", *genres, video.country, video.language]
@@ -468,7 +507,7 @@ def build_season_seo(
     episode_list = list(episodes)
     season_number = getattr(season, "season_number", None) or 1
     canonical = season_url(video, season_number)
-    series_canonical = video_url(video)
+    series_canonical = video_entry_url(video)
     season_description = clean_text(getattr(season, "description", None), 160)
     if season_description:
         description = f"{video.name} Season {season_number}: {season_description}"
