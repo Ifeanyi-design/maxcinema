@@ -1,6 +1,7 @@
-from flask import jsonify, render_template
+from flask import jsonify, render_template, request
 
 from . import sports_bp
+from ..seo import build_page_seo
 from .serializers import compact_match_payload, detailed_match_payload
 from .services import (
     get_competition_standings,
@@ -25,6 +26,11 @@ def index():
         live_matches=live_matches,
         competitions=competitions,
         active_sport="football",
+        seo=build_page_seo(
+            title="Sports Hub - Live Football Scores | MaxCinema",
+            description="Follow live football fixtures, scores, standings, match timelines, and Watch Live links on MaxCinema Sports Hub.",
+            canonical_path=request.path,
+        ),
         dark=True,
         show_top_banner=False,
     )
@@ -45,6 +51,11 @@ def sport_home(sport_slug):
         live_matches=get_live_match_states(),
         competitions=competitions,
         active_sport=sport_slug,
+        seo=build_page_seo(
+            title="Sports Hub - Live Scores & Fixtures | MaxCinema",
+            description="Follow live sports fixtures, scores, standings, and match timelines on MaxCinema Sports Hub.",
+            canonical_path=request.path,
+        ),
         dark=True,
         show_top_banner=False,
     )
@@ -73,6 +84,12 @@ def competition_detail(sport_slug, competition_slug):
         matches=matches,
         standings=standings,
         active_sport=sport_slug,
+        seo=build_page_seo(
+            title=f"{competition.name} Fixtures, Results & Standings | MaxCinema",
+            description=f"Follow {competition.name} fixtures, results, and standings on MaxCinema Sports Hub.",
+            canonical_path=request.path,
+            robots="noindex,follow",
+        ),
         dark=True,
         show_top_banner=False,
     )
@@ -88,6 +105,12 @@ def match_detail(match_id):
         match=match,
         match_state=match_state,
         stream=stream,
+        seo=build_page_seo(
+            title=f"{match_state.home_team} vs {match_state.away_team} - Match Center | MaxCinema",
+            description=f"Live score, events, and match information for {match_state.home_team} vs {match_state.away_team}.",
+            canonical_path=request.path,
+            robots="noindex,follow",
+        ),
         dark=True,
         show_top_banner=False,
     )
@@ -103,6 +126,12 @@ def watch_match(match_id):
         match=match,
         match_state=match_state,
         stream=stream,
+        seo=build_page_seo(
+            title=f"Watch {match_state.home_team} vs {match_state.away_team} | MaxCinema Sports",
+            description=f"Watch {match_state.home_team} vs {match_state.away_team} on MaxCinema Sports.",
+            canonical_path=request.path,
+            robots="noindex,follow",
+        ),
         dark=True,
         show_top_banner=False,
     )

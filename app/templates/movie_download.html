@@ -695,7 +695,7 @@
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
         {% for s in suggested %}
-        <a href="{{ url_for('main.movie_download_page', slug=s.slug or s.name) }}"
+        <a href="{{ video_entry_url(s) }}"
            class="related-card group block">
           <div class="relative aspect-[2/3] overflow-hidden">
             <img src="{{ s.image }}" alt="{{ s.name }}"

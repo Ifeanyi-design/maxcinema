@@ -22,9 +22,15 @@ from .seo import (
     build_collection_seo,
     build_homepage_seo,
     build_page_seo,
+    build_season_seo,
     build_trailer_seo,
     build_video_seo,
+    episode_is_indexable,
+    movie_is_indexable,
+    season_is_indexable,
+    season_url,
     video_slug,
+    video_url,
 )
 from .models import (
     AllVideo, Movie, Series, StorageServer, User, Season, Episode,
@@ -124,11 +130,26 @@ def get_sidebar_data_safe():
         print(f"Sidebar load failed: {e}")
         return [], [], []
 
+def _error_seo(title, description):
+    """Keep error pages out of the index while retaining their internal links."""
+    try:
+        path = request.path or "/"
+    except Exception:
+        path = "/"
+    return build_page_seo(
+        title=title,
+        description=description,
+        canonical_path=path,
+        robots="noindex,follow",
+    )
+
+
 @main_bp.app_errorhandler(404)
 def page_not_found(e):
     series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
     return render_template(
         "404.html",
+        seo=_error_seo("Page Not Found | MaxCinema", "The page you requested could not be found on MaxCinema."),
         trending_series=series_trend,
         trending_movie=movie_trend,
         trending_trailers=trending_trailers
@@ -140,6 +161,7 @@ def internal_server_error(e):
     series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
     return render_template(
         "500.html",
+        seo=_error_seo("Server Error | MaxCinema", "MaxCinema could not complete this request."),
         trending_series=series_trend,
         trending_movie=movie_trend,
         trending_trailers=trending_trailers
@@ -151,6 +173,7 @@ def access_forbidden(e):
     series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
     return render_template(
         "403.html",
+        seo=_error_seo("Access Denied | MaxCinema", "You do not have permission to view this page."),
         trending_series=series_trend,
         trending_movie=movie_trend,
         trending_trailers=trending_trailers
@@ -465,11 +488,9 @@ def index(page=1):
     recent_paginated = RecentItem.query.order_by(RecentItem.date_added.desc()) \
                                        .paginate(page=page, per_page=per_page, error_out=False)
     
-    print(len(recent_paginated.items))
     # Collect IDs for this page
     video_ids = [r.video_id for r in recent_paginated.items if r.video_id]
     episode_ids = [r.episode_id for r in recent_paginated.items if r.episode_id]
-    print(len(video_ids)) 
 
 
     # Load all Video/Episode objects in one query each
@@ -1024,7 +1045,6 @@ def movie_details(det, name, id):
 
 @main_bp.route("/download/<det>/<name>/s<int:season>/e<int:episode>/<int:id>")
 def series_details(det, name, season, episode, id):
-    print(id)
     series = AllVideo.query.filter_by(id=id, active=True).first_or_404()
 
     # 2. Ensure it is a series
@@ -1040,24 +1060,23 @@ def series_details(det, name, season, episode, id):
     current_season = Season.query.filter_by(
         series_id=serie.id,
         season_number=season
-    ).first_or_404()
-
-    # 5. Get the requested episode
-    current_episode = Episode.query.filter_by(
-    season_id=current_season.id,
-    episode_number=episode
     ).first()
 
+    # 5. Get the requested episode
+    current_episode = None
+    if current_season:
+        current_episode = Episode.query.filter_by(
+            season_id=current_season.id,
+            episode_number=episode
+        ).first()
 
-    if not current_episode:
-        current_episode = (Episode.query
-            .filter_by(season_id=current_season.id)
-            .order_by(Episode.episode_number.asc())
-            .first_or_404()
-        )
-        episode = current_episode.episode_number
-    else:
-        episode = current_episode.episode_number
+    if not current_season or not current_episode:
+        # A missing season/episode is a genuine 404. Internal links use
+        # video_entry_url(), so they point at a real first episode directly;
+        # redirecting S1E1 to an episode from another season would be an
+        # unrelated destination (and can be treated as a soft 404).
+        abort(404)
+    episode = current_episode.episode_number
 
     canonical_name = video_slug(series)
     canonical_season = current_season.season_number
@@ -1078,6 +1097,43 @@ def series_details(det, name, season, episode, id):
             ),
             code=301,
         )
+
+    ordered_seasons = sorted(
+        list(seasons), key=lambda item: (item.season_number or 0, item.id or 0)
+    )
+    season_index = next(
+        (i for i, item in enumerate(ordered_seasons) if item.id == current_season.id),
+        None,
+    )
+    previous_season = (
+        ordered_seasons[season_index - 1]
+        if season_index not in (None, 0)
+        else None
+    )
+    next_season = (
+        ordered_seasons[season_index + 1]
+        if season_index is not None and season_index + 1 < len(ordered_seasons)
+        else None
+    )
+
+    ordered_episodes = sorted(
+        list(current_season.episodes),
+        key=lambda item: (item.episode_number or 0, item.id or 0),
+    )
+    episode_index = next(
+        (i for i, item in enumerate(ordered_episodes) if item.id == current_episode.id),
+        None,
+    )
+    previous_episode = (
+        ordered_episodes[episode_index - 1]
+        if episode_index not in (None, 0)
+        else None
+    )
+    next_episode = (
+        ordered_episodes[episode_index + 1]
+        if episode_index is not None and episode_index + 1 < len(ordered_episodes)
+        else None
+    )
 
     try:
         if current_episode:
@@ -1132,7 +1188,66 @@ def series_details(det, name, season, episode, id):
         db.session.rollback()
         print(f"Error updating view count: {e}")
 
-    return render_template("movie.html", num_comment=num_comment, current_season=current_season, current_episode=current_episode, comments=comments, pinned_admin_comment=pinned_admin_comment, season=int(season), seasons=seasons, breakdown=breakdown, episode=episode, det=det, suggested=suggested, video=series, trending_series=series_trend, trending_movie=movie_trend, trending_trailers=trending_trailers, comment_badges=comment_badges, seo=build_video_seo(series, season=current_season, episode=current_episode))
+    return render_template("movie.html", num_comment=num_comment, current_season=current_season, current_episode=current_episode, previous_episode=previous_episode, next_episode=next_episode, previous_season=previous_season, next_season=next_season, comments=comments, pinned_admin_comment=pinned_admin_comment, season=int(season), seasons=seasons, breakdown=breakdown, episode=episode, det=det, suggested=suggested, video=series, trending_series=series_trend, trending_movie=movie_trend, trending_trailers=trending_trailers, comment_badges=comment_badges, seo=build_video_seo(series, season=current_season, episode=current_episode))
+
+
+@main_bp.route("/download/series/<name>/s<int:season>/<int:id>")
+def season_details(name, season, id):
+    """Season hub: one indexable page per season instead of many thin episodes."""
+    series = AllVideo.query.filter_by(id=id, active=True).first_or_404()
+    if series.type != "series" or not series.series:
+        abort(404)
+
+    canonical_name = video_slug(series)
+    if name != canonical_name:
+        return redirect(
+            url_for(
+                "main.season_details",
+                name=canonical_name,
+                id=series.id,
+                season=season,
+            ),
+            code=301,
+        )
+
+    current_season = Season.query.filter_by(
+        series_id=series.series.id,
+        season_number=season,
+    ).first_or_404()
+
+    ordered_seasons = sorted(
+        list(series.series.seasons),
+        key=lambda item: (item.season_number or 0, item.id or 0),
+    )
+    season_index = next(
+        (i for i, item in enumerate(ordered_seasons) if item.id == current_season.id),
+        None,
+    )
+    previous_season = (
+        ordered_seasons[season_index - 1]
+        if season_index not in (None, 0)
+        else None
+    )
+    next_season = (
+        ordered_seasons[season_index + 1]
+        if season_index is not None and season_index + 1 < len(ordered_seasons)
+        else None
+    )
+    episodes = sorted(
+        list(current_season.episodes),
+        key=lambda item: (item.episode_number or 0, item.id or 0),
+    )
+
+    return render_template(
+        "season.html",
+        video=series,
+        current_season=current_season,
+        episodes=episodes,
+        seasons=ordered_seasons,
+        previous_season=previous_season,
+        next_season=next_season,
+        seo=build_season_seo(series, current_season, episodes),
+    )
 
 
 @main_bp.route("/download/<string:slug>")
@@ -2016,84 +2131,216 @@ def admin_uploads():
 
     return render_template("download.html", movies=movies, episodes=episodes)
 
-def _unique_sitemap_episodes(episodes):
-    """Return one sitemap row per canonical series/season/episode URL."""
-    unique = []
-    seen = set()
-    for episode in episodes:
+_sitemap_cache = {"xml": None, "timestamp": 0.0, "etag": None}
+
+
+def _sitemap_lastmod(item, fallback=None):
+    value = (
+        getattr(item, "updated_at", None)
+        or getattr(item, "date_added", None)
+        or getattr(item, "release_date", None)
+        or fallback
+    )
+    return value.strftime("%Y-%m-%d") if value else None
+
+
+def _sitemap_urls():
+    """Build sitemap entries for indexable pages only.
+
+    The previous version listed every episode, so 7,500+ near-identical URLs
+    were submitted for indexing while Google kept rejecting them. The sitemap
+    now mirrors the robots policy: movies, series entries, season hubs and the
+    episodes that actually have enough unique content.
+    """
+    host = get_site_base_url()
+    urls = []
+    seen_locs = set()
+
+    def add(loc, lastmod=None, changefreq="weekly", priority="0.7"):
+        if not loc:
+            return
+        # url_for() is relative in production but absolute when SERVER_NAME is
+        # configured; normalise so the host is never doubled.
+        if not loc.startswith(("http://", "https://")):
+            loc = f"{host}{loc}"
+        if loc in seen_locs:
+            return
+        seen_locs.add(loc)
+        entry = {"loc": loc, "changefreq": changefreq, "priority": priority}
+        if lastmod:
+            entry["lastmod"] = lastmod
+        urls.append(entry)
+
+    add("/", None, "daily", "1.0")
+    add(url_for('main.navbar', nav='all_movie'), None, "daily", "0.9")
+    add(url_for('main.navbar', nav='all_series'), None, "daily", "0.9")
+    add(url_for('main.featured'), None, "daily", "0.8")
+    add("/social", None, "weekly", "0.7")
+    add(url_for('main.trending'), None, "daily", "0.8")
+    add(url_for('main.trailer'), None, "daily", "0.7")
+    add(url_for('main.release_calendar'), None, "daily", "0.6")
+    add(url_for('main.street_fighter_guide'), None, "monthly", "0.6")
+
+    movies = (
+        AllVideo.query
+        .filter_by(type="movie", active=True)
+        .order_by(AllVideo.date_added.desc())
+        .limit(5000)
+        .all()
+    )
+    for movie in movies:
+        if movie_is_indexable(movie):
+            add(video_url(movie), _sitemap_lastmod(movie), "weekly", "0.8")
+
+    all_episodes = (
+        Episode.query
+        .options(
+            joinedload(Episode.season)
+            .joinedload(Season.series)
+            .joinedload(Series.all_video)
+        )
+        .join(Season, Episode.season_id == Season.id)
+        .join(Series, Season.series_id == Series.id)
+        .join(AllVideo, Series.all_video_id == AllVideo.id)
+        .filter(AllVideo.active.is_(True))
+        .order_by(
+            AllVideo.id.asc(),
+            Season.season_number.asc(),
+            Episode.episode_number.asc(),
+        )
+        .limit(30000)
+        .all()
+    )
+
+    episodes_by_season = {}
+    first_episode_by_series = {}
+    for episode in all_episodes:
         season = getattr(episode, "season", None)
         series = getattr(season, "series", None) if season else None
         video = getattr(series, "all_video", None) if series else None
-        season_number = getattr(season, "season_number", None) if season else None
-        episode_number = getattr(episode, "episode_number", None)
-        if not video or season_number is None or episode_number is None:
+        if not video or not season:
             continue
-        key = (video.id, season_number, episode_number)
+        episodes_by_season.setdefault(season.id, []).append(episode)
+        first_episode_by_series.setdefault(video.id, (season, episode))
+
+    series_videos = (
+        AllVideo.query
+        .filter_by(type="series", active=True)
+        .order_by(AllVideo.date_added.desc())
+        .limit(2000)
+        .all()
+    )
+    for video in series_videos:
+        entry = first_episode_by_series.get(video.id)
+        if not entry:
+            continue
+        season, episode = entry
+        if episode_is_indexable(video, season, episode):
+            add(
+                video_url(video, season.season_number, episode.episode_number),
+                _sitemap_lastmod(video),
+                "weekly",
+                "0.8",
+            )
+
+    indexable_season_ids = set()
+    for episode in all_episodes:
+        season = getattr(episode, "season", None)
+        series = getattr(season, "series", None) if season else None
+        video = getattr(series, "all_video", None) if series else None
+        if not video or not season:
+            continue
+        if episode_is_indexable(video, season, episode):
+            indexable_season_ids.add(season.id)
+
+    all_seasons = (
+        Season.query
+        .options(joinedload(Season.series).joinedload(Series.all_video))
+        .join(Series, Season.series_id == Series.id)
+        .join(AllVideo, Series.all_video_id == AllVideo.id)
+        .filter(AllVideo.active.is_(True))
+        .order_by(AllVideo.id.asc(), Season.season_number.asc())
+        .limit(5000)
+        .all()
+    )
+    for season in all_seasons:
+        series = getattr(season, "series", None)
+        video = getattr(series, "all_video", None) if series else None
+        if not video:
+            continue
+        if season.id not in indexable_season_ids:
+            continue
+        season_episodes = episodes_by_season.get(season.id, [])
+        if season_is_indexable(video, season, season_episodes):
+            add(
+                season_url(video, season.season_number),
+                _sitemap_lastmod(season),
+                "weekly",
+                "0.7",
+            )
+
+    seen = set()
+    for episode in all_episodes:
+        season = getattr(episode, "season", None)
+        series = getattr(season, "series", None) if season else None
+        video = getattr(series, "all_video", None) if series else None
+        if not video or not season:
+            continue
+        if season.season_number == 1 and episode.episode_number == 1:
+            continue
+        key = (video.id, season.season_number, episode.episode_number)
         if key in seen:
             continue
         seen.add(key)
-        unique.append(episode)
-    return unique
+        if episode_is_indexable(video, season, episode):
+            add(
+                video_url(video, season.season_number, episode.episode_number),
+                _sitemap_lastmod(episode, getattr(season, "release_date", None)),
+                "weekly",
+                "0.7",
+            )
+
+    trailers = Trailer.query.order_by(Trailer.date_added.desc()).limit(500).all()
+    for trailer in trailers:
+        add(
+            url_for('main.watch_trailer', det='trailer_watch', name=trailer.slug),
+            _sitemap_lastmod(trailer),
+            "monthly",
+            "0.6",
+        )
+
+    return urls
 
 
 @main_bp.route('/sitemap.xml')
 def sitemap():
-    """
-    Dynamic Sitemap: Generates XML on the fly.
-    Always up to date with DB. No file saving required.
-    """
-    host = get_site_base_url()
+    """Cached dynamic sitemap of indexable URLs only."""
+    try:
+        ttl = int(current_app.config.get("SEO_SITEMAP_CACHE_TTL", 3600) or 3600)
+    except (TypeError, ValueError):
+        ttl = 3600
+    ttl = max(60, ttl)
 
-    # 1. Define Static Pages (Manually add the host)
-    static_urls = [
-        {'loc': f"{host}/", 'priority': '1.0'},
-        {'loc': f"{host}{url_for('main.navbar', nav='all_movie')}", 'priority': '0.9'},
-        {'loc': f"{host}{url_for('main.navbar', nav='all_series')}", 'priority': '0.9'},
-        {'loc': f"{host}{url_for('main.featured')}", 'priority': '0.8'},
-        {'loc': f"{host}/social", 'priority': '0.7'},
-        {'loc': f"{host}{url_for('main.trending')}", 'priority': '0.8'},
-        {'loc': f"{host}{url_for('main.trailer')}", 'priority': '0.7'},
-        {'loc': f"{host}{url_for('main.release_calendar')}", 'priority': '0.6'},
-        {'loc': f"{host}{url_for('main.street_fighter_guide')}", 'priority': '0.6'},
-    ]
+    now = time.time()
+    if (
+        not _sitemap_cache["xml"]
+        or (now - _sitemap_cache["timestamp"]) > ttl
+    ):
+        xml_content = render_template("sitemap.xml", urls=_sitemap_urls())
+        etag = hashlib.sha1(xml_content.encode("utf-8")).hexdigest()
+        _sitemap_cache.update({
+            "xml": xml_content,
+            "timestamp": now,
+            "etag": etag,
+        })
 
-    # 2. Fetch Data (caps keep this single sitemap safely below 50,000 URLs).
-    movies = AllVideo.query.filter_by(type='movie', active=True).order_by(AllVideo.date_added.desc()).limit(5000).all()
-    series_list = AllVideo.query.filter_by(type='series', active=True).order_by(AllVideo.date_added.desc()).limit(2000).all()
-    episodes = (
-        Episode.query
-        .join(Season, Episode.season_id == Season.id)
-        .join(Series, Season.series_id == Series.id)
-        .join(AllVideo, Series.all_video_id == AllVideo.id)
-        .filter(
-            AllVideo.active.is_(True),
-            # The series URL below already covers S1E1; list every other
-            # episode as its own canonical, discoverable URL.
-            or_(Season.season_number != 1, Episode.episode_number != 1),
-        )
-        .order_by(Episode.updated_at.desc(), Episode.date_added.desc())
-        .limit(10000)
-        .all()
+    response = make_response(_sitemap_cache["xml"])
+    response.headers["Content-Type"] = "application/xml; charset=utf-8"
+    response.headers["Cache-Control"] = (
+        f"public, max-age={ttl}, stale-while-revalidate=86400"
     )
-    episodes = _unique_sitemap_episodes(episodes)
-    trailers = Trailer.query.order_by(Trailer.date_added.desc()).limit(500).all()
-
-    # 3. Render Template
-    xml_content = render_template(
-        'sitemap.xml',
-        host=host, 
-        static_urls=static_urls,
-        movies=movies,
-        series_list=series_list,
-        episodes=episodes,
-        trailers=trailers
-    )
-    
-    # 4. Return as correct XML type
-    response = make_response(xml_content)
-    response.headers["Content-Type"] = "application/xml"
-
-    return response
+    response.set_etag(_sitemap_cache["etag"])
+    return response.make_conditional(request)
 
 @main_bp.route("/sitemap")
 def sitemap_page():

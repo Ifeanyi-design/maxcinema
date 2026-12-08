@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex,follow">
     <title>Sitemap - MaxCinema</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
@@ -182,7 +183,7 @@
             <h2><i class="fa-solid fa-tv"></i> TV Series</h2>
             <div class="link-grid">
                 {% for series in series_list %}
-                <a href="{{ video_url(series, season=1, episode=1) }}" class="sitemap-card">
+                <a href="{{ video_entry_url(series) }}" class="sitemap-card">
                     <strong>{{ series.name }}</strong>
                     <div class="meta-tag">
                         <span><i class="fa-regular fa-calendar"></i> {{ series.date_added.strftime('%Y') }}</span>

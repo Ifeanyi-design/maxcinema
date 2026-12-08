@@ -28,7 +28,7 @@
 
                     <div class="flex flex-col">
                         {% for item in cat.data %}
-                        <div onclick="window.location.href='{% if cat.type == 'trailer' %}{{ url_for('main.watch_trailer', det='trailer_watch', name=item.slug) }}{% else %}{{ video_url(item, season=1, episode=1) }}{% endif %}'" 
+                        <div onclick="window.location.href='{% if cat.type == 'trailer' %}{{ url_for('main.watch_trailer', det='trailer_watch', name=item.slug) }}{% else %}{{ video_entry_url(item) }}{% endif %}'"
                             class="group flex items-center gap-3 p-2 hover:bg-gray-50 transition-colors cursor-pointer border-b border-gray-50 last:border-0">
                             
                             <div class="flex-shrink-0 w-16 h-12 rounded overflow-hidden relative">

@@ -764,3 +764,17 @@ class AgentAuditLog(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
 
     agent_token = db.relationship("AgentAccessToken", back_populates="audit_events")
+
+class SeoBackfillState(db.Model):
+    """Completion marker for one-shot SEO maintenance jobs (e.g. TMDB backfill).
+
+    The row makes the job idempotent across CLI invocations and dyno restarts.
+    It is created by an Alembic migration, never by runtime DDL.
+    """
+    __tablename__ = "seo_backfill_state"
+
+    job = db.Column(db.String(80), primary_key=True)
+    status = db.Column(db.String(20), nullable=False)
+    started_at = db.Column(db.DateTime, nullable=True)
+    finished_at = db.Column(db.DateTime, nullable=True)
+    details = db.Column(db.Text, nullable=True)
