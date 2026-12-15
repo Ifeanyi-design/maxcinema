@@ -105,13 +105,32 @@ def recent_video_update(mapper, connection, target):
                     type="movie",
                     series_id=None
                 )
-    elif target.type == "series" and not target.active:
+    elif target.type == "series":
         row = connection.execute(
             text("SELECT id FROM series WHERE all_video_id = :vid"),
             {"vid": target.id},
         ).fetchone()
         if row:
-            delete_old_recent(connection, series_id=row[0])
+            series_id = row[0]
+            delete_old_recent(connection, series_id=series_id)
+            if target.active:
+                latest = connection.execute(
+                    text(
+                        "SELECT e.id FROM episode e "
+                        "JOIN season se ON e.season_id = se.id "
+                        "WHERE se.series_id = :sid "
+                        "ORDER BY e.date_added DESC, e.id DESC LIMIT 1"
+                    ),
+                    {"sid": series_id},
+                ).fetchone()
+                if latest:
+                    insert_recent(
+                        connection,
+                        video_id=None,
+                        episode_id=latest[0],
+                        type="series",
+                        series_id=series_id,
+                    )
 
 # =======================================================
 # 🔥 EPISODES INSERT

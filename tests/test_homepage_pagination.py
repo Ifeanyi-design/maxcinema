@@ -213,10 +213,17 @@ class HomepageRecentPaginationTests(unittest.TestCase):
             name="Late Episode",
             description=LONG,
             released_date=date.today(),
+            date_added=datetime.utcnow() + timedelta(minutes=5),
         )
         db.session.add(late_episode)
         db.session.commit()
         self.assertEqual(RecentItem.query.filter_by(series_id=series.id).count(), 0)
+
+        series_video.active = True
+        db.session.commit()
+        rows = RecentItem.query.filter_by(series_id=series.id).all()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].episode_id, late_episode.id)
 
     def test_bulk_rebuild_uses_all_video_ids_and_skips_inactive(self):
         # Create the series first so Movie.id and AllVideo.id are not equal.
