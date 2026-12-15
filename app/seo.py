@@ -68,6 +68,29 @@ def clean_text(value: Any, limit: int = 160) -> str:
     return f"{shortened}..."
 
 
+DUPLICATE_MOVIE_REDIRECTS = {
+    922: 379,  # "Avengers 5" -> "Avengers: Doomsday" (TMDB 1003596)
+    938: 636,  # "The Odyssey HD" -> "The Odyssey" (official 2026 film, TMDB 1368337)
+    914: 605,  # "Street Fighter: The Movie" -> "Street Fighter" (official 2026 film, TMDB 1153576)
+}
+
+
+def duplicate_movie_target(video_id: Any) -> Any:
+    """Return the active canonical movie for a known duplicate movie id."""
+    try:
+        key = int(video_id)
+    except (TypeError, ValueError):
+        return None
+    canonical_id = DUPLICATE_MOVIE_REDIRECTS.get(key)
+    if not canonical_id:
+        return None
+    from .models import AllVideo
+
+    return AllVideo.query.filter_by(
+        id=canonical_id, type="movie", active=True
+    ).first()
+
+
 def video_slug(video: Any) -> str:
     return video.slug or slugify(video.name)
 
