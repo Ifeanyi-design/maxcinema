@@ -2,7 +2,7 @@ from flask import Blueprint, make_response, render_template, abort, redirect, ur
 from flask_login import current_user, login_user, logout_user, login_required
 from sqlalchemy.sql import func
 from sqlalchemy.orm import joinedload, defer
-from sqlalchemy import or_, text, desc
+from sqlalchemy import or_, text, desc, select
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import random
@@ -317,10 +317,16 @@ def populate_recent_items_bulk():
         db.session.query(RecentItem).delete(synchronize_session=False)
 
         # --- Latest movies ---
-        movies = Movie.query.order_by(Movie.date_added.desc()).all()
+        movies = (
+            Movie.query
+            .join(AllVideo, AllVideo.id == Movie.all_video_id)
+            .filter(AllVideo.type == "movie", AllVideo.active.is_(True))
+            .order_by(Movie.date_added.desc())
+            .all()
+        )
         recent_movie_items = [
             RecentItem(
-                video_id=m.id,
+                video_id=m.all_video_id,
                 episode_id=None,
                 date_added=m.date_added,
                 type="movie"
@@ -331,7 +337,15 @@ def populate_recent_items_bulk():
             db.session.bulk_save_objects(recent_movie_items)
 
         # --- Latest episode per series ---
-        latest_episodes = Episode.query.order_by(Episode.date_added.desc()).all()
+        latest_episodes = (
+            Episode.query
+            .join(Season, Episode.season_id == Season.id)
+            .join(Series, Season.series_id == Series.id)
+            .join(AllVideo, Series.all_video_id == AllVideo.id)
+            .filter(AllVideo.active.is_(True))
+            .order_by(Episode.date_added.desc())
+            .all()
+        )
         seen_series = set()
         recent_series_items = []
 
@@ -486,10 +500,33 @@ def index(page=1):
     if not featured_social:
         featured_social = SocialVideo.query.filter_by(active=True).order_by(SocialVideo.created_at.desc()).first()
 
-    # Paginate RecentItem directly
-    recent_paginated = RecentItem.query.order_by(RecentItem.date_added.desc()) \
-                                       .paginate(page=page, per_page=per_page, error_out=False)
-    
+    # Paginate only RecentItem rows that resolve to active content. Filtering
+    # after pagination left sparse pages whenever the feed still referenced
+    # inactive titles or legacy rows that cannot be rendered.
+    active_movie_ids = (
+        select(Movie.all_video_id)
+        .join(AllVideo, AllVideo.id == Movie.all_video_id)
+        .where(AllVideo.active.is_(True))
+    )
+    active_episode_ids = (
+        select(Episode.id)
+        .join(Season, Episode.season_id == Season.id)
+        .join(Series, Season.series_id == Series.id)
+        .join(AllVideo, Series.all_video_id == AllVideo.id)
+        .where(AllVideo.active.is_(True))
+    )
+    recent_paginated = (
+        RecentItem.query
+        .filter(
+            or_(
+                RecentItem.video_id.in_(active_movie_ids),
+                RecentItem.episode_id.in_(active_episode_ids),
+            )
+        )
+        .order_by(RecentItem.date_added.desc(), RecentItem.id.desc())
+        .paginate(page=page, per_page=per_page, error_out=False)
+    )
+
     # Collect IDs for this page
     video_ids = [r.video_id for r in recent_paginated.items if r.video_id]
     episode_ids = [r.episode_id for r in recent_paginated.items if r.episode_id]

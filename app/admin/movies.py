@@ -59,23 +59,31 @@ def edit_video(video_id, prev):
         db.session.commit()
 
         # Bump recency so edited content surfaces at the top of "Recently Added".
-        # The homepage list is built from RecentItem (rebuilt at startup from
-        # Movie.date_added), so both must be updated to take effect immediately
-        # and survive a restart.
+        # Movies own a video_id row; series are represented by their latest
+        # episode row, so bump that instead of adding an unrenderable row.
         now = datetime.utcnow()
         video.date_added = now
         if video.movie:
             video.movie.date_added = now
-        recent = RecentItem.query.filter_by(video_id=video.id).first()
-        if recent:
-            recent.date_added = now
+        if video.active:
+            if video.type == "movie":
+                recent = RecentItem.query.filter_by(video_id=video.id).first()
+                if recent:
+                    recent.date_added = now
+                else:
+                    db.session.add(RecentItem(
+                        video_id=video.id,
+                        episode_id=None,
+                        date_added=now,
+                        type="movie",
+                    ))
+            elif video.series:
+                for recent in RecentItem.query.filter_by(series_id=video.series.id).all():
+                    recent.date_added = now
         else:
-            db.session.add(RecentItem(
-                video_id=video.id,
-                episode_id=None,
-                date_added=now,
-                type="movie" if video.type == "movie" else "series",
-            ))
+            RecentItem.query.filter_by(video_id=video.id).delete(synchronize_session=False)
+            if video.series:
+                RecentItem.query.filter_by(series_id=video.series.id).delete(synchronize_session=False)
         db.session.commit()
 
         if was_coming_soon and (not video.coming_soon) and _has_download_payload(video):

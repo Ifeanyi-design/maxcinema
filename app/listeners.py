@@ -49,7 +49,7 @@ def delete_old_recent(connection, *, video_id=None, series_id=None):
 # =======================================================
 @event.listens_for(AllVideo, "after_insert")
 def recent_video_insert(mapper, connection, target):
-    if target.type == "movie":
+    if target.type == "movie" and target.active:
         # FIX: Use target.id (AllVideo ID), not target.movie.id
         video_id = target.id 
         
@@ -97,39 +97,70 @@ def recent_video_update(mapper, connection, target):
         if video_id:
             delete_old_recent(connection, video_id=video_id)
 
-            insert_recent(
-                connection,
-                video_id=video_id,
-                episode_id=None,
-                type="movie",
-                series_id=None
-            )
+            if target.active:
+                insert_recent(
+                    connection,
+                    video_id=video_id,
+                    episode_id=None,
+                    type="movie",
+                    series_id=None
+                )
+    elif target.type == "series":
+        row = connection.execute(
+            text("SELECT id FROM series WHERE all_video_id = :vid"),
+            {"vid": target.id},
+        ).fetchone()
+        if row:
+            series_id = row[0]
+            delete_old_recent(connection, series_id=series_id)
+            if target.active:
+                latest = connection.execute(
+                    text(
+                        "SELECT e.id FROM episode e "
+                        "JOIN season se ON e.season_id = se.id "
+                        "WHERE se.series_id = :sid "
+                        "ORDER BY e.date_added DESC, e.id DESC LIMIT 1"
+                    ),
+                    {"sid": series_id},
+                ).fetchone()
+                if latest:
+                    insert_recent(
+                        connection,
+                        video_id=None,
+                        episode_id=latest[0],
+                        type="series",
+                        series_id=series_id,
+                    )
 
 # =======================================================
 # 🔥 EPISODES INSERT
 # =======================================================
 @event.listens_for(Episode, "after_insert")
 def recent_episode_insert(mapper, connection, target):
-    # 1. Get the Series ID directly from the DB using the Season ID
-    # We use a raw SQL query because 'target.season' might not be loaded yet
-    sql = text("SELECT series_id FROM season WHERE id = :sid")
+    # 1. Look up the Series ID and whether its parent show is active.
+    sql = text(
+        "SELECT s.id, av.active FROM season se "
+        "JOIN series s ON se.series_id = s.id "
+        "JOIN all_video av ON av.id = s.all_video_id "
+        "WHERE se.id = :sid"
+    )
     result = connection.execute(sql, {"sid": target.season_id}).fetchone()
-    
-    # Extract the ID safely
     series_id = result[0] if result else None
-    
+    series_active = bool(result[1]) if result else False
+
     # 2. Delete old recent items for this series
     if series_id:
         delete_old_recent(connection, series_id=series_id)
 
-    # 3. Insert the new recent item
-    insert_recent(
-        connection,
-        video_id=None,
-        episode_id=target.id,
-        type="series",
-        series_id=series_id
-    )
+    # 3. Insert the new recent item only when the series is published
+    if series_id and series_active:
+        insert_recent(
+            connection,
+            video_id=None,
+            episode_id=target.id,
+            type="series",
+            series_id=series_id
+        )
 
 # =======================================================
 # 🔥 EPISODES UPDATE - FIXED
@@ -155,21 +186,28 @@ def recent_episode_update(mapper, connection, target):
         return
 
     # 5. Proceed with logic
-    sql = text("SELECT series_id FROM season WHERE id = :sid")
+    sql = text(
+        "SELECT s.id, av.active FROM season se "
+        "JOIN series s ON se.series_id = s.id "
+        "JOIN all_video av ON av.id = s.all_video_id "
+        "WHERE se.id = :sid"
+    )
     result = connection.execute(sql, {"sid": target.season_id}).fetchone()
 
     series_id = result[0] if result else None
+    series_active = bool(result[1]) if result else False
 
     if series_id:
         delete_old_recent(connection, series_id=series_id)
 
-    insert_recent(
-        connection,
-        video_id=None,
-        episode_id=target.id,
-        type="series",
-        series_id=series_id
-    )
+    if series_id and series_active:
+        insert_recent(
+            connection,
+            video_id=None,
+            episode_id=target.id,
+            type="series",
+            series_id=series_id
+        )
 
 
 
