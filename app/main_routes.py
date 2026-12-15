@@ -18,6 +18,7 @@ from . import listeners
 from .extensions import db, login_manager
 from .indexnow import get_indexnow_key_record, get_site_base_url
 from .seo import (
+    DUPLICATE_MOVIE_REDIRECTS,
     build_article_seo,
     build_collection_seo,
     build_homepage_seo,
@@ -25,6 +26,7 @@ from .seo import (
     build_season_seo,
     build_trailer_seo,
     build_video_seo,
+    duplicate_movie_target,
     episode_is_indexable,
     movie_is_indexable,
     season_is_indexable,
@@ -971,6 +973,12 @@ def detail(det, name, id, season=1, episode=1):
     # (temporary) redirect does NOT pass ranking signals and causes
     # "Page with redirect" errors in Google Search Console.
     if det == "movie":
+        target = duplicate_movie_target(id)
+        if target is not None:
+            return redirect(
+                url_for("main.movie_details", det="movie", name=video_slug(target), id=target.id),
+                code=301,
+            )
         return redirect(url_for("main.movie_details", det=det, name=name, id=id), code=301)
     elif det == "series":
         return redirect(url_for("main.series_details", det=det, name=name, season=season, episode=episode, id=id), code=301)
@@ -982,6 +990,18 @@ def movie_details(det, name, id):
     movie = AllVideo.query.filter_by(id=id, active=True).first_or_404()
     if movie.type != "movie" or det != "movie":
         abort(404)
+
+    duplicate_target = duplicate_movie_target(movie.id)
+    if duplicate_target is not None:
+        return redirect(
+            url_for(
+                "main.movie_details",
+                det="movie",
+                name=video_slug(duplicate_target),
+                id=duplicate_target.id,
+            ),
+            code=301,
+        )
 
     canonical_name = video_slug(movie)
     if name != canonical_name:
@@ -2180,6 +2200,9 @@ def _sitemap_urls():
     add(url_for('main.trailer'), None, "daily", "0.7")
     add(url_for('main.release_calendar'), None, "daily", "0.6")
     add(url_for('main.street_fighter_guide'), None, "monthly", "0.6")
+    add(url_for('main.contact_us'), None, "monthly", "0.4")
+    add(url_for('main.privacy'), None, "yearly", "0.3")
+    add(url_for('main.dcma'), None, "yearly", "0.3")
 
     movies = (
         AllVideo.query
@@ -2189,6 +2212,8 @@ def _sitemap_urls():
         .all()
     )
     for movie in movies:
+        if movie.id in DUPLICATE_MOVIE_REDIRECTS:
+            continue
         if movie_is_indexable(movie):
             add(video_url(movie), _sitemap_lastmod(movie), "weekly", "0.8")
 

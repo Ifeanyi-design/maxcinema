@@ -181,6 +181,44 @@ class SeoIndexationTests(unittest.TestCase):
     def _episode(self, key):
         return db.session.get(Episode, self.ids[key])
 
+    def _add_duplicate_movies(self):
+        with self.app.app_context():
+            canonical = AllVideo(
+                id=379, name="Avengers: Doomsday", slug="avengers-doomsday-official",
+                type="movie", active=True, description=LONG, year_produced=2026,
+                image="https://example.test/doomsday.jpg",
+            )
+            duplicate = AllVideo(
+                id=922, name="Avengers 5", slug="avengers-5", type="movie",
+                active=True, description=LONG, year_produced=2026,
+                image="https://example.test/avengers5.jpg",
+            )
+            odyssey = AllVideo(
+                id=636, name="The Odyssey", slug="the-odyssey", type="movie",
+                active=True, description=LONG, year_produced=2026,
+                image="https://example.test/odyssey.jpg",
+            )
+            odyssey_hd = AllVideo(
+                id=938, name="The Odyssey HD", slug="the-odyssey-hd", type="movie",
+                active=True, description=LONG, year_produced=2026,
+                image="https://example.test/odyssey-hd.jpg",
+            )
+            street_fighter = AllVideo(
+                id=605, name="Street Fighter", slug="street-fighter", type="movie",
+                active=True, description=LONG, year_produced=2026,
+                image="https://example.test/street-fighter.jpg",
+            )
+            street_fighter_movie = AllVideo(
+                id=914, name="Street Fighter: The Movie", slug="street-fighter-the-movie",
+                type="movie", active=True, description=LONG, year_produced=2026,
+                image="https://example.test/street-fighter-movie.jpg",
+            )
+            db.session.add_all([
+                canonical, duplicate, odyssey, odyssey_hd,
+                street_fighter, street_fighter_movie,
+            ])
+            db.session.commit()
+
     # --- policy ---------------------------------------------------------
 
     def test_old_but_useful_episode_stays_indexable(self):
@@ -354,6 +392,24 @@ class SeoIndexationTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 404)
 
+    def test_duplicate_movie_urls_redirect_permanently_to_canonical(self):
+        self._add_duplicate_movies()
+        cases = [
+            ("/download/movie/avengers-5/922", "/download/movie/avengers-doomsday-official/379"),
+            ("/download/movie/any-old-slug/922", "/download/movie/avengers-doomsday-official/379"),
+            ("/download/movie/the-odyssey-hd/938", "/download/movie/the-odyssey/636"),
+            ("/download/movie/street-fighter-the-movie/914", "/download/movie/street-fighter/605"),
+            ("/movie/avengers-5/922", "/download/movie/avengers-doomsday-official/379"),
+            ("/movie/the-odyssey-hd/938", "/download/movie/the-odyssey/636"),
+            ("/movie/street-fighter-the-movie/914", "/download/movie/street-fighter/605"),
+        ]
+        for path, target in cases:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 301)
+                self.assertTrue(response.headers["Location"].endswith(target))
+                self.assertEqual(self.client.get(target).status_code, 200)
+
     # --- sitemap --------------------------------------------------------
 
     def test_sitemap_inclusion_and_exclusion_rules(self):
@@ -383,6 +439,32 @@ class SeoIndexationTests(unittest.TestCase):
                 locs,
             )
             self.assertEqual(len(locs), len(set(locs)))
+
+    def test_sitemap_adds_trust_pages_and_excludes_duplicate_movies(self):
+        self._add_duplicate_movies()
+        with self.app.app_context():
+            locs = [item["loc"] for item in _sitemap_urls()]
+
+            for trust in (
+                "https://maxcinema.name.ng/contact_us",
+                "https://maxcinema.name.ng/privacy_policy",
+                "https://maxcinema.name.ng/dcma",
+            ):
+                self.assertIn(trust, locs)
+
+            for canonical in (
+                "https://maxcinema.name.ng/download/movie/avengers-doomsday-official/379",
+                "https://maxcinema.name.ng/download/movie/the-odyssey/636",
+                "https://maxcinema.name.ng/download/movie/street-fighter/605",
+            ):
+                self.assertIn(canonical, locs)
+
+            for duplicate in (
+                "https://maxcinema.name.ng/download/movie/avengers-5/922",
+                "https://maxcinema.name.ng/download/movie/the-odyssey-hd/938",
+                "https://maxcinema.name.ng/download/movie/street-fighter-the-movie/914",
+            ):
+                self.assertNotIn(duplicate, locs)
 
     def test_sitemap_etag_and_304(self):
         response = self.client.get("/sitemap.xml")
