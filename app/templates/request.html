@@ -245,7 +245,10 @@
 
             fetch('/request/movie', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': window.getCsrfToken ? window.getCsrfToken() : ''
+                },
                 body: formData
             })
             .then(res => res.json())

@@ -39,7 +39,10 @@
                             </td>
                             <td class="py-2">
                                 {% if not row.notified %}
-                                <a href="{{ url_for('admin.mark_watchlist_notified', row_id=row.id) }}" class="px-2 py-1 rounded bg-blue-600 text-white text-[10px] font-black uppercase">Mark</a>
+                                <form method="POST" action="{{ url_for('admin.mark_watchlist_notified', row_id=row.id) }}" class="inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="px-2 py-1 rounded bg-blue-600 text-white text-[10px] font-black uppercase">Mark</button>
+                                </form>
                                 {% else %}
                                 <span class="text-gray-500 text-[10px] font-bold uppercase">Done</span>
                                 {% endif %}

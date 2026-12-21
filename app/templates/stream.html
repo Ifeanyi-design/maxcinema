@@ -221,7 +221,7 @@
 {% block script %}
 <script>
 document.getElementById('shareStreamBtn')?.addEventListener('click', async () => {
-  const data = { title: document.title, text: '{{ video.name }} on MaxCinema', url: window.location.href };
+  const data = { title: document.title, text: {{ (video.name ~ ' on MaxCinema')|tojson }}, url: window.location.href };
   try {
     if (navigator.share) await navigator.share(data);
     else { await navigator.clipboard.writeText(location.href); const b=document.getElementById('shareStreamBtn'); const o=b.innerHTML; b.innerHTML='<i class="fa-solid fa-check"></i> Copied!'; setTimeout(()=>b.innerHTML=o,2000); }

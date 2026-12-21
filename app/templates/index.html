@@ -616,21 +616,47 @@
             refreshButtons();
         };
 
+        const safeHref = (url) => {
+            const s = String(url || '#');
+            return s.startsWith('/') || s.startsWith('http://') || s.startsWith('https://') ? s : '#';
+        };
+
         try {
             const continueItems = JSON.parse(localStorage.getItem('maxcinema_continue_watching') || '[]');
             if (Array.isArray(continueItems) && continueItems.length && continueSection && continueGrid) {
-                continueGrid.innerHTML = continueItems.slice(0, 8).map((it) => `
-                    <a href="${it.url || '#'}" class="group block flex-none w-[132px] md:w-[160px] rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition overflow-hidden bg-white">
-                        <div class="relative h-[98px] md:h-[110px] bg-gray-100">
-                            <img src="${it.image || ''}" alt="${(it.title || 'Untitled').replace(/"/g, '&quot;')}" class="w-full h-full object-cover">
-                            <span class="absolute top-1 right-1 bg-black/75 text-white text-[8px] font-black px-1.5 py-[1px] rounded">S${it.season || '?'}E${it.episode || '?'}</span>
-                        </div>
-                        <div class="p-1.5">
-                            <p class="text-[11px] font-bold text-gray-900 line-clamp-1">${it.title || 'Untitled'}</p>
-                            <p class="text-[9px] text-gray-500 font-bold uppercase">Resume Ep ${it.episode || '?'}</p>
-                        </div>
-                    </a>
-                `).join('');
+                continueGrid.textContent = '';
+                continueItems.slice(0, 8).forEach((it) => {
+                    const a = document.createElement('a');
+                    a.href = safeHref(it.url);
+                    a.className = 'group block flex-none w-[132px] md:w-[160px] rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition overflow-hidden bg-white';
+
+                    const imgWrap = document.createElement('div');
+                    imgWrap.className = 'relative h-[98px] md:h-[110px] bg-gray-100';
+                    const img = document.createElement('img');
+                    img.src = String(it.image || '');
+                    img.alt = String(it.title || 'Untitled');
+                    img.className = 'w-full h-full object-cover';
+                    const badge = document.createElement('span');
+                    badge.className = 'absolute top-1 right-1 bg-black/75 text-white text-[8px] font-black px-1.5 py-[1px] rounded';
+                    badge.textContent = `S${it.season || '?'}E${it.episode || '?'}`;
+                    imgWrap.appendChild(img);
+                    imgWrap.appendChild(badge);
+
+                    const body = document.createElement('div');
+                    body.className = 'p-1.5';
+                    const titleP = document.createElement('p');
+                    titleP.className = 'text-[11px] font-bold text-gray-900 line-clamp-1';
+                    titleP.textContent = String(it.title || 'Untitled');
+                    const epP = document.createElement('p');
+                    epP.className = 'text-[9px] text-gray-500 font-bold uppercase';
+                    epP.textContent = `Resume Ep ${it.episode || '?'}`;
+                    body.appendChild(titleP);
+                    body.appendChild(epP);
+
+                    a.appendChild(imgWrap);
+                    a.appendChild(body);
+                    continueGrid.appendChild(a);
+                });
                 continueSection.classList.remove('hidden');
                 attachRailControls(continueGrid, continueLeft, continueRight);
             }
@@ -639,17 +665,35 @@
         try {
             const watchlistItems = JSON.parse(localStorage.getItem('maxcinema_watchlist') || '[]');
             if (Array.isArray(watchlistItems) && watchlistItems.length && watchlistSection && watchlistGrid) {
-                watchlistGrid.innerHTML = watchlistItems.slice(0, 12).map((it) => `
-                    <a href="${it.url || '#'}" class="group block flex-none w-[88px] md:w-[110px] bg-white rounded-md overflow-hidden border border-gray-100 shadow-sm hover:shadow-md">
-                        <div class="relative h-[118px] md:h-[148px] bg-gray-100">
-                            <img src="${it.image || ''}" alt="${(it.title || 'Untitled').replace(/"/g, '&quot;')}" class="w-full h-full object-cover">
-                            <span class="absolute top-1 right-1 bg-black/75 text-white text-[7px] font-black px-1.5 py-[1px] rounded uppercase">${(it.type || '').toUpperCase()}</span>
-                        </div>
-                        <div class="p-1.5">
-                            <p class="text-[10px] font-bold text-gray-900 line-clamp-1">${it.title || 'Untitled'}</p>
-                        </div>
-                    </a>
-                `).join('');
+                watchlistGrid.textContent = '';
+                watchlistItems.slice(0, 12).forEach((it) => {
+                    const a = document.createElement('a');
+                    a.href = safeHref(it.url);
+                    a.className = 'group block flex-none w-[88px] md:w-[110px] bg-white rounded-md overflow-hidden border border-gray-100 shadow-sm hover:shadow-md';
+
+                    const imgWrap = document.createElement('div');
+                    imgWrap.className = 'relative h-[118px] md:h-[148px] bg-gray-100';
+                    const img = document.createElement('img');
+                    img.src = String(it.image || '');
+                    img.alt = String(it.title || 'Untitled');
+                    img.className = 'w-full h-full object-cover';
+                    const badge = document.createElement('span');
+                    badge.className = 'absolute top-1 right-1 bg-black/75 text-white text-[7px] font-black px-1.5 py-[1px] rounded uppercase';
+                    badge.textContent = String(it.type || '').toUpperCase();
+                    imgWrap.appendChild(img);
+                    imgWrap.appendChild(badge);
+
+                    const body = document.createElement('div');
+                    body.className = 'p-1.5';
+                    const titleP = document.createElement('p');
+                    titleP.className = 'text-[10px] font-bold text-gray-900 line-clamp-1';
+                    titleP.textContent = String(it.title || 'Untitled');
+                    body.appendChild(titleP);
+
+                    a.appendChild(imgWrap);
+                    a.appendChild(body);
+                    watchlistGrid.appendChild(a);
+                });
                 watchlistSection.classList.remove('hidden');
                 attachRailControls(watchlistGrid, watchlistLeft, watchlistRight);
             }
@@ -676,7 +720,11 @@
             msg.textContent = 'Submitting...';
 
             try {
-                const res = await fetch(`/poll/vote/${pollId}`, { method: 'POST', body: data });
+                const res = await fetch(`/poll/vote/${pollId}`, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': window.getCsrfToken ? window.getCsrfToken() : '' },
+                    body: data
+                });
                 const out = await res.json();
                 if (!res.ok || !out.success) {
                     msg.textContent = out.error || 'Vote failed.';

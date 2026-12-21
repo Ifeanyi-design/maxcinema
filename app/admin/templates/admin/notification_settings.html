@@ -55,6 +55,7 @@
         <section class="rounded-2xl border border-gray-700 bg-gray-800/70 p-4 md:p-5 mb-6">
             <h2 class="text-sm font-black uppercase tracking-wider text-gray-200 mb-3">Test Email ({{ email_provider|upper }})</h2>
             <form method="POST" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="test_email">
                 <input type="email" name="test_email" placeholder="you@example.com" class="h-11 px-3 rounded-lg bg-gray-900 border border-gray-700 text-white md:col-span-2" required>
                 <button type="submit" class="h-11 px-4 rounded-lg bg-yellow-400 text-black text-xs font-black uppercase tracking-wider hover:bg-yellow-300 transition">
@@ -67,6 +68,7 @@
         <section class="rounded-2xl border border-gray-700 bg-gray-800/70 p-4 md:p-5">
             <h2 class="text-sm font-black uppercase tracking-wider text-gray-200 mb-3">Test Telegram</h2>
             <form method="POST" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="test_telegram">
                 <input type="text" name="test_telegram_chat" placeholder="Chat ID, or @username if default chat is set" class="h-11 px-3 rounded-lg bg-gray-900 border border-gray-700 text-white md:col-span-2">
                 <button type="submit" class="h-11 px-4 rounded-lg bg-cyan-500 text-black text-xs font-black uppercase tracking-wider hover:bg-cyan-400 transition">

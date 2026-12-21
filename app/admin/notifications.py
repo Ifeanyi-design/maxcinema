@@ -44,7 +44,7 @@ def watchlist_notify_page():
     )
 
 
-@admin_bp.route('/watchlist-notify/mark/<int:row_id>')
+@admin_bp.route('/watchlist-notify/mark/<int:row_id>', methods=['POST'])
 @login_required
 @admin_required
 def mark_watchlist_notified(row_id):
@@ -149,14 +149,14 @@ def notification_settings():
     )
 
 
-@admin_bp.route('/release-notify/<int:video_id>')
+@admin_bp.route('/release-notify/<int:video_id>', methods=['POST'])
 @login_required
 @admin_required
 def release_notify(video_id):
     video = AllVideo.query.get_or_404(video_id)
 
     # scope: pending (default) | subscribers (re-notify all who opted for THIS title) | broadcast (entire notify DB)
-    scope = (request.args.get('scope') or 'pending').strip().lower()
+    scope = (request.form.get('scope') or request.args.get('scope') or 'pending').strip().lower()
     if scope not in {"pending", "subscribers", "broadcast"}:
         scope = "pending"
 

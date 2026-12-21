@@ -13,6 +13,7 @@
 
         <div class="max-w-2xl mt-2">
             <form method="POST" class="space-y-6">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <!-- Platform Badge -->
                 <div class="flex items-center gap-3">

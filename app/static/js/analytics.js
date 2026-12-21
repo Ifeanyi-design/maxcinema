@@ -1,4 +1,9 @@
 (() => {
+    const getCsrfToken = () => {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? (meta.getAttribute("content") || "") : "";
+    };
+
     const sendEvent = (event, target = "") => {
         const payload = JSON.stringify({
             event,
@@ -6,15 +11,13 @@
             page: window.location.pathname
         });
 
-        if (navigator.sendBeacon) {
-            const blob = new Blob([payload], { type: "application/json" });
-            navigator.sendBeacon("/track/event", blob);
-            return;
-        }
+        const headers = { "Content-Type": "application/json" };
+        const csrfToken = getCsrfToken();
+        if (csrfToken) headers["X-CSRFToken"] = csrfToken;
 
         fetch("/track/event", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers,
             body: payload,
             keepalive: true
         }).catch(() => {});

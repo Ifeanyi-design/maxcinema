@@ -11,6 +11,7 @@
         <section class="rounded-2xl border border-gray-700 bg-gray-800/70 p-4 md:p-5 mb-6">
             <h2 class="text-sm font-black uppercase tracking-wider text-gray-200 mb-3">Create New Poll</h2>
             <form method="POST" class="grid grid-cols-1 gap-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="text" name="question" placeholder="Question..." class="h-11 px-3 rounded-lg bg-gray-900 border border-gray-700 text-white" required>
                 <textarea name="options" rows="5" placeholder="One option per line..." class="p-3 rounded-lg bg-gray-900 border border-gray-700 text-white" required></textarea>
                 <label class="inline-flex items-center gap-2 text-sm text-gray-300 font-bold">
@@ -34,9 +35,15 @@
                             {% if poll.is_active %}
                                 <span class="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase">Active</span>
                             {% else %}
-                                <a href="{{ url_for('admin.activate_poll', poll_id=poll.id) }}" class="px-2 py-1 rounded bg-blue-600 text-white text-[10px] font-black uppercase">Activate</a>
+                                <form method="POST" action="{{ url_for('admin.activate_poll', poll_id=poll.id) }}" class="inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="px-2 py-1 rounded bg-blue-600 text-white text-[10px] font-black uppercase">Activate</button>
+                                </form>
                             {% endif %}
-                            <a href="{{ url_for('admin.delete_poll', poll_id=poll.id) }}" class="px-2 py-1 rounded bg-red-600 text-white text-[10px] font-black uppercase">Delete</a>
+                            <form method="POST" action="{{ url_for('admin.delete_poll', poll_id=poll.id) }}" class="inline" onsubmit="return confirm('Delete this poll?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="px-2 py-1 rounded bg-red-600 text-white text-[10px] font-black uppercase">Delete</button>
+                            </form>
                         </div>
                     </div>
                     <ul class="mt-2 space-y-1 text-xs text-gray-300">

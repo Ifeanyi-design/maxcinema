@@ -16,32 +16,64 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!Array.isArray(items) || items.length === 0) return;
 
+    const safeHref = (url) => {
+        const s = String(url || "#");
+        return s.startsWith("/") || s.startsWith("http://") || s.startsWith("https://") ? s : "#";
+    };
+
     const maxItems = 8;
     const visible = items.slice(0, maxItems);
-    grid.innerHTML = visible.map((item) => {
-        const safeTitle = (item.title || "Untitled").replace(/"/g, "&quot;");
-        const safeType = (item.type || "").toUpperCase();
-        const safeYear = item.year || "";
-        const safeImage = item.image || "";
-        const safeUrl = item.url || "#";
-        const typeBadge = safeType
-            ? `<span style="position:absolute;top:4px;right:4px;font-size:8px;font-weight:900;text-transform:uppercase;background:rgba(0,0,0,.75);color:#fff;padding:1px 6px;border-radius:4px;">${safeType}</span>`
-            : "";
-        return `
-            <a href="${safeUrl}" class="group block flex-none bg-white rounded-md overflow-hidden shadow-sm hover:shadow-md transition-all border border-gray-100" style="width:86px;">
-                <div class="relative bg-gray-100" style="height:118px;">
-                    <img src="${safeImage}" alt="${safeTitle}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy">
-                    ${typeBadge}
-                </div>
-                <div style="padding:6px;">
-                    <div class="flex items-center justify-end" style="margin-bottom:2px;">
-                        <span style="font-size:9px;color:#6b7280;font-weight:700;">${safeYear}</span>
-                    </div>
-                    <p style="font-size:11px;font-weight:700;color:#111827;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeTitle}</p>
-                </div>
-            </a>
-        `;
-    }).join("");
+    grid.textContent = "";
+    visible.forEach((item) => {
+        const title = String(item.title || "Untitled");
+        const type = String(item.type || "").toUpperCase();
+        const year = item.year != null ? String(item.year) : "";
+        const image = String(item.image || "");
+
+        const link = document.createElement("a");
+        link.href = safeHref(item.url);
+        link.className = "group block flex-none bg-white rounded-md overflow-hidden shadow-sm hover:shadow-md transition-all border border-gray-100";
+        link.style.width = "86px";
+
+        const imgWrap = document.createElement("div");
+        imgWrap.className = "relative bg-gray-100";
+        imgWrap.style.height = "118px";
+
+        const img = document.createElement("img");
+        img.src = image;
+        img.alt = title;
+        img.className = "w-full h-full object-cover transition-transform duration-500 group-hover:scale-105";
+        img.loading = "lazy";
+        imgWrap.appendChild(img);
+
+        if (type) {
+            const badge = document.createElement("span");
+            badge.style.cssText = "position:absolute;top:4px;right:4px;font-size:8px;font-weight:900;text-transform:uppercase;background:rgba(0,0,0,.75);color:#fff;padding:1px 6px;border-radius:4px;";
+            badge.textContent = type;
+            imgWrap.appendChild(badge);
+        }
+
+        const meta = document.createElement("div");
+        meta.style.padding = "6px";
+
+        const yearRow = document.createElement("div");
+        yearRow.className = "flex items-center justify-end";
+        yearRow.style.marginBottom = "2px";
+        const yearSpan = document.createElement("span");
+        yearSpan.style.cssText = "font-size:9px;color:#6b7280;font-weight:700;";
+        yearSpan.textContent = year;
+        yearRow.appendChild(yearSpan);
+
+        const titleP = document.createElement("p");
+        titleP.style.cssText = "font-size:11px;font-weight:700;color:#111827;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+        titleP.textContent = title;
+
+        meta.appendChild(yearRow);
+        meta.appendChild(titleP);
+        link.appendChild(imgWrap);
+        link.appendChild(meta);
+        grid.appendChild(link);
+    });
 
     section.classList.remove("hidden");
 

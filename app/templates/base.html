@@ -8,6 +8,7 @@
     {% set page_type = seo.type if seo else 'website' %}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="msvalidate.01" content="D61C17DB83983B07193F6C30C37F2668" />
     <meta name="google-site-verification" content="nCBaAg2GCGanadEIgg0wjrMbZC67MjY3HW6U" />
     <meta http-equiv="content-language" content="en">
@@ -73,37 +74,10 @@
         window.HIIT_COHORT_DATE = new Date("2026-07-27T08:00:00");
         // ← UPDATE THIS to the correct HiiT WhatsApp number (verify before go-live)
         window.HIIT_WHATSAPP   = "2347038039526";
-    </script>
-        <!-- Close button -->
-        <button id="banner-close"
-                onclick="document.getElementById('campaign-banner').style.display='none'; localStorage.setItem('lt_banner_dismissed','1');"
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white transition p-1 z-20"
-                aria-label="Dismiss banner">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
-            </svg>
-        </button>
-    </div>
-    <script>
-        (function() {
-            var banner = document.getElementById('campaign-banner');
-            if (banner && !localStorage.getItem('lt_banner_dismissed')) {
-                banner.style.display = 'block';
-            }
-            function updateTopCountdown() {
-                var timerEl = document.getElementById("countdown-timer");
-                if (!timerEl) return;
-                var distance = (window.HIIT_COHORT_DATE || new Date()).getTime() - Date.now();
-                if (distance < 0) { timerEl.textContent = "Intake Closing"; return; }
-                var d = Math.floor(distance / 864e5);
-                var h = Math.floor(distance % 864e5 / 36e5);
-                var m = Math.floor(distance % 36e5 / 6e4);
-                var s = Math.floor(distance % 6e4 / 1e3);
-                timerEl.textContent = d + "d " + String(h).padStart(2,'0') + "h " + String(m).padStart(2,'0') + "m " + String(s).padStart(2,'0') + "s";
-            }
-            setInterval(updateTopCountdown, 1000);
-            updateTopCountdown();
-        })();
+        window.getCsrfToken = function () {
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            return meta ? meta.getAttribute('content') || '' : '';
+        };
     </script>
     
 
@@ -288,19 +262,31 @@
                             box.classList.remove('hidden'); // Show box
 
                             data.forEach(movie => {
-                                // Create the link container
                                 const link = document.createElement('a');
-                                link.href = movie.url;
+                                const rawUrl = String(movie.url || '#');
+                                link.href = rawUrl.startsWith('/') || rawUrl.startsWith('http://') || rawUrl.startsWith('https://') ? rawUrl : '#';
                                 link.className = "flex items-center p-3 hover:bg-gray-100 border-b border-gray-100 transition duration-150";
 
-                                // Inject HTML (Image + Title + Year)
-                                link.innerHTML = `
-                                    <img src="${movie.image}" alt="${movie.name}" class="w-10 h-14 object-cover rounded shadow-sm mr-3">
-                                    <div class="flex flex-col text-left">
-                                        <span class="text-sm font-bold text-gray-800 leading-tight">${movie.name}</span>
-                                        <span class="text-xs text-gray-500 mt-1">${movie.year}</span>
-                                    </div>
-                                `;
+                                const img = document.createElement('img');
+                                img.src = String(movie.image || '');
+                                img.alt = String(movie.name || '');
+                                img.className = "w-10 h-14 object-cover rounded shadow-sm mr-3";
+
+                                const textWrap = document.createElement('div');
+                                textWrap.className = "flex flex-col text-left";
+
+                                const titleSpan = document.createElement('span');
+                                titleSpan.className = "text-sm font-bold text-gray-800 leading-tight";
+                                titleSpan.textContent = String(movie.name || '');
+
+                                const yearSpan = document.createElement('span');
+                                yearSpan.className = "text-xs text-gray-500 mt-1";
+                                yearSpan.textContent = movie.year != null ? String(movie.year) : '';
+
+                                textWrap.appendChild(titleSpan);
+                                textWrap.appendChild(yearSpan);
+                                link.appendChild(img);
+                                link.appendChild(textWrap);
                                 box.appendChild(link);
                             });
                         } else {

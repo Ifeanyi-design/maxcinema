@@ -11,6 +11,7 @@
                 <h2 class="text-lg font-semibold text-white">Generate pairing code</h2>
                 <p class="mt-1 text-sm text-gray-400">The code expires after 10 minutes and can be exchanged only once. The agent receives a 60-minute bearer session.</p>
                 <form method="POST" class="mt-4">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-500">
                         Generate one-time code
                     </button>
@@ -44,6 +45,7 @@
                         </div>
                         {% if not token.revoked_at and token.expires_at > now %}
                         <form method="POST" action="{{ url_for('admin.revoke_agent_token', token_id=token.id) }}" onsubmit="return confirm('Revoke this agent session?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="rounded-lg border border-red-700 px-4 py-2 text-sm font-semibold text-red-300 hover:bg-red-950">Revoke session</button>
                         </form>
                         {% endif %}

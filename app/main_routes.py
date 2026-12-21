@@ -6,6 +6,7 @@ from sqlalchemy import or_, text, desc, select
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import random
+from urllib.parse import quote
 
 import os
 import time
@@ -1021,6 +1022,7 @@ def detail(det, name, id, season=1, episode=1):
         return redirect(url_for("main.series_details", det=det, name=name, season=season, episode=episode, id=id), code=301)
     elif det == "trailer_watch":
         return redirect(url_for("main.watch_trailer", det=det, name=name), code=301)
+    abort(404)
 
 @main_bp.route("/download/<det>/<name>/<int:id>")
 def movie_details(det, name, id):
@@ -1488,13 +1490,13 @@ def download_dispatcher(type, id, season=None, episode=None):
             return "No active Telegram servers available", 503
 
         # Pick random worker
-        selected_server = telegram_pool[0]
+        selected_server = random.choice(telegram_pool)
 
         base = selected_server.base_url.rstrip("/")
         file_hash = target_link.strip() # 👈 Uses the selected link (Dub or Sub)
         
         # Pass the smart filename to the bot
-        final_url = f"{base}/watch/{file_hash}?name={full_clean_name}"
+        final_url = f"{base}/watch/{file_hash}?name={quote(full_clean_name, safe='')}"
         
         return redirect(final_url)
 
@@ -1555,7 +1557,9 @@ def movie_start_download(type, name, id, season=None, episode=None):
         clean_name = f"{video.season.series.all_video.name}_S{season}E{episode}"
 
     # --- 2. Construct Filename for User Download ---
-    filename_in_db = video.download_link
+    filename_in_db = (video.download_link or "").strip()
+    if not filename_in_db or not video.storage_server or not video.storage_server.base_url:
+        abort(404)
     root, ext = os.path.splitext(filename_in_db)
     if not ext: ext = ".mp4"
     
@@ -1642,6 +1646,8 @@ def movie_start_download(type, name, id, season=None, episode=None):
 
 @main_bp.route("/trailers/<string:det>/<string:name>")
 def watch_trailer(det="trailer_watch", name=None):
+    if det != "trailer_watch":
+        abort(404)
     dark = True
 
     trailer = Trailer.query.filter_by(slug=name).first_or_404()
@@ -1671,7 +1677,7 @@ def watch_trailer(det="trailer_watch", name=None):
     comment_badges = build_comment_badges()
 
     return render_template(
-        f"{det}.html",
+        "trailer_watch.html",
         trailer=trailer,
         comments=comments,
         pinned_admin_comment=pinned_admin_comment,
@@ -1799,24 +1805,65 @@ def movie_download(type, name, id):
 
 @main_bp.route("/watch_series/<type>/<name>/<int:id>/s<season>/e<int:episode>")
 def series_download(type, name, id, season, episode):
+    try:
+        season_num = int(season)
+    except (TypeError, ValueError):
+        abort(404)
+
     ep = Episode.query.get_or_404(id)
-    
+    if not ep.season or not ep.season.series or not ep.season.series.all_video:
+        abort(404)
+    series_video = ep.season.series.all_video
+    if not series_video.active:
+        abort(404)
 
     # Trending lists
     series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
     movie_trend = AllVideo.query.filter_by(trending=True, type="movie", active=True).order_by(AllVideo.views.desc()).limit(6).all()
     trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
+
+    genre_ids = [g.id for g in series_video.genres]
+    suggested = []
+    if genre_ids:
+        suggested = (
+            AllVideo.query.options(defer(AllVideo.video_qualities))
+            .join(AllVideo.genres)
+            .filter(Genre.id.in_(genre_ids), AllVideo.id != series_video.id, AllVideo.active == True)
+            .distinct()
+            .limit(12)
+            .all()
+        )
+    more_needed = max(0, 12 - len(suggested))
+    if more_needed:
+        extra = (
+            AllVideo.query.filter(
+                AllVideo.id != series_video.id,
+                ~AllVideo.id.in_([m.id for m in suggested]),
+                AllVideo.active == True,
+            )
+            .order_by(func.random())
+            .limit(more_needed)
+            .all()
+        )
+        suggested.extend(extra)
+
     qualities = ep.video_qualities or {}
+    seo = build_video_seo(series_video, season=ep.season, episode=ep)
+    seo["robots"] = "noindex,follow"
     return render_template(
-        "stream_download.html",
-        video=ep,
+        "stream.html",
+        video=series_video,
+        episode_obj=ep,
+        suggested=suggested,
         qualities=qualities,
+        id=series_video.id,
         type=type,
-        season=int(season),
+        season=season_num,
         episode=int(episode),
         trending_series=series_trend,
         trending_movie=movie_trend,
-        trending_trailers=trending_trailers
+        trending_trailers=trending_trailers,
+        seo=seo,
     )
 
 @main_bp.route("/nav/<nav>")

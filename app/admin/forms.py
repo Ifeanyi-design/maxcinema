@@ -168,7 +168,11 @@ class UserForm(FlaskForm):
     username = StringField("Username", validators=[DataRequired()], render_kw={"placeholder": "Enter username"})
     email = StringField("Email", validators=[DataRequired()], render_kw={"placeholder": "Enter email address"})
     is_admin = BooleanField("Admin Privileges")
-    password_hash = StringField("Password", validators=[Optional()], render_kw={"placeholder": "Enter new password"})    
+    new_password = PasswordField(
+        "New Password",
+        validators=[Optional()],
+        render_kw={"placeholder": "Enter new password", "autocomplete": "new-password"},
+    )
     submit = SubmitField("Save User")
 
 class StorageServerForm(FlaskForm):
