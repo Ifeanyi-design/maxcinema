@@ -32,6 +32,7 @@
         </div>
         <div class="admin-card-body">
             <form method="POST" class="flex flex-col gap-3 sm:flex-row">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="type" value="movie">
                 <input type="text" name="tmdb_id" placeholder="TMDB ID or link (e.g. 550)"
                        class="admin-input flex-1" required>
@@ -51,6 +52,7 @@
         </div>
         <div class="admin-card-body">
             <form method="POST" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="type" value="series">
 
                 <div class="md:col-span-2">

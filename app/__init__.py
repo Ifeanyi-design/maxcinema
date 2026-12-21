@@ -9,7 +9,7 @@ import os
 from flask import Flask, request, has_request_context
 from .config import Config
 from werkzeug.middleware.proxy_fix import ProxyFix
-from .extensions import db, migrate, login_manager
+from .extensions import db, migrate, login_manager, csrf
 from .seo import default_brand_logo, default_social_image, season_url, video_entry_url, video_url
 
 # --- THE FIX: Force Flask to use your Domain ---
@@ -37,6 +37,7 @@ def create_app(config_class=Config):
     db.init_app(app)
     migrate.init_app(app, db)
     login_manager.init_app(app)
+    csrf.init_app(app)
     login_manager.login_view = "admin.login"
     login_manager.login_message = "Please log in to access this page."
     
@@ -241,7 +242,19 @@ ad_configuration=ad_configuration,
             links["youtube"] = yt
         if tt:
             links["tiktok"] = tt
-        return {"follow_links": links}
+        telegram_main = (
+            os.getenv("TELEGRAM_MAIN_GROUP_URL")
+            or "https://t.me/MaxCinemaOfficial"
+        ).strip()
+        telegram_notify = (
+            os.getenv("TELEGRAM_NOTIFY_GROUP_URL")
+            or telegram_main
+        ).strip()
+        return {
+            "follow_links": links,
+            "telegram_main_group_url": telegram_main,
+            "telegram_notify_group_url": telegram_notify,
+        }
 
 
     # Register blueprints
@@ -265,6 +278,7 @@ ad_configuration=ad_configuration,
 
     from .agent_api import agent_api_bp
     app.register_blueprint(agent_api_bp)
+    csrf.exempt(agent_api_bp)
 
     # Idempotent repair: add columns the current models have but the live DB
     # is missing (e.g. Heroku Postgres created before a model change). Runs on

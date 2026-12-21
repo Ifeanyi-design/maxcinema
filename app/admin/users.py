@@ -32,10 +32,14 @@ def view_users(page=1):
 def add_user():
     form = UserForm()
     if form.validate_on_submit():
+        if not (form.new_password.data or "").strip():
+            form.new_password.errors.append("Password is required when creating a user.")
+            flash("Password is required when creating a user.", "danger")
+            return render_template("admin/user_form.html", form=form, action="Add")
         if User.query.filter_by(email=form.email.data).first():
             flash("Email already exists.", "danger")
-            return render_template("admin/user_form.html", form=form)
-        password = generate_password_hash(form.password_hash.data)
+            return render_template("admin/user_form.html", form=form, action="Add")
+        password = generate_password_hash(form.new_password.data)
         user = User(
             username=form.username.data,
             email=form.email.data,
@@ -46,7 +50,7 @@ def add_user():
         db.session.commit()
         flash("User added successfully.", "success")
         return redirect(url_for("admin.view_users"))
-    return render_template("admin/user_form.html", form=form)
+    return render_template("admin/user_form.html", form=form, action="Add")
 
 
 @admin_bp.route("/edit-user/<int:user_id>", methods=["GET", "POST"])
@@ -61,14 +65,16 @@ def edit_user(user_id):
     if form.validate_on_submit():
         if user.email != form.email.data and User.query.filter_by(email=form.email.data).first():
             flash("Email already exists.", "danger")
-            return render_template("admin/user_form.html", form=form, user=user)
-        form.populate_obj(user)
-        if form.password_hash.data:
-            user.password_hash = generate_password_hash(form.password_hash.data)
+            return render_template("admin/user_form.html", form=form, user=user, action="Edit")
+        user.username = form.username.data
+        user.email = form.email.data
+        user.is_admin = form.is_admin.data
+        if form.new_password.data:
+            user.password_hash = generate_password_hash(form.new_password.data)
         db.session.commit()
         flash("User updated successfully.", "success")
         return redirect(url_for("admin.view_users"))
-    return render_template("admin/user_form.html", form=form, user=user)
+    return render_template("admin/user_form.html", form=form, user=user, action="Edit")
 
 
 @admin_bp.route("/delete-user/<int:user_id>", methods=["POST"])

@@ -88,6 +88,7 @@
               <form method="POST"
                     action="{{ url_for('admin.set_season_completed', season_id=item.season_id) }}"
                     class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-xs">
                   Mark Completed
                 </button>

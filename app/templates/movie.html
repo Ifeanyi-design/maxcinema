@@ -694,7 +694,11 @@
                 msg.textContent = 'Submitting...';
                 try {
                     const data = new FormData(form);
-                    const res = await fetch(`/watchlist/notify/{{ video.id }}`, { method: 'POST', body: data });
+                    const res = await fetch(`/watchlist/notify/{{ video.id }}`, {
+                        method: 'POST',
+                        headers: { 'X-CSRFToken': window.getCsrfToken ? window.getCsrfToken() : '' },
+                        body: data
+                    });
                     const out = await res.json();
                     if (!res.ok || !out.success) {
                         msg.textContent = out.error || 'Failed to save.';
@@ -718,8 +722,8 @@ document.addEventListener('DOMContentLoaded', function() {
     if (shareBtn) {
         shareBtn.addEventListener('click', async () => {
             const shareData = {
-                title: '{{ video.name }} | MaxCinema',
-                text: 'Check out {{ video.name }} on MaxCinema - {{ video.description[:100] }}...',
+                title: {{ (video.name ~ ' | MaxCinema')|tojson }},
+                text: {{ ('Check out ' ~ video.name ~ ' on MaxCinema - ' ~ ((video.description or '')[:100]) ~ '...')|tojson }},
                 url: window.location.href,
             };
 

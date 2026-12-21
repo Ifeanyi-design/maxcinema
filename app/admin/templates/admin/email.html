@@ -20,6 +20,7 @@
         <div class="bg-gray-800 rounded-xl border border-gray-700 p-6 mb-6">
             <h2 class="text-lg font-semibold mb-4">Compose Email</h2>
             <form method="POST" action="{{ url_for('admin.email_compose') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <!-- Recipient Mode Toggle -->
                 <div class="mb-4">
                     <label class="block text-sm font-medium text-gray-300 mb-2">Recipient Mode</label>

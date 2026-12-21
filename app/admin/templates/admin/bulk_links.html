@@ -33,6 +33,7 @@
                 </div>
 
                 <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <h3 class="font-bold mb-3 text-gray-400">Paste Links Here:</h3>
                     <textarea name="link_list" 
                               class="w-full h-80 bg-gray-900 text-white border border-gray-600 rounded p-4 font-mono text-sm focus:border-yellow-500 focus:outline-none"

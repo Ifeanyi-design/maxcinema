@@ -111,6 +111,7 @@
                         <td class="px-4 py-3">
                             <form method="POST" action="{{ url_for('admin.delete_lead', lead_id=lead.id) }}"
                                   onsubmit="return confirm('Delete this lead?')">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit"
                                         class="text-red-400 hover:text-red-600 transition p-1 rounded">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

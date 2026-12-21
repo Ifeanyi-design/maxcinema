@@ -13,6 +13,7 @@
 
         <div class="max-w-2xl mt-2">
             <form method="POST" class="space-y-6">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <!-- URL Input -->
                 <div>
@@ -118,9 +119,10 @@
         const url = urlInput.value.trim();
         if (!url) { status.textContent = ''; return; }
         status.textContent = 'Fetching…';
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         fetch("{{ url_for('admin.social_fetch_meta') }}", {
             method: 'POST',
-            headers: {'Content-Type': 'application/json'},
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
             body: JSON.stringify({video_url: url})
         })
         .then(r => r.json())

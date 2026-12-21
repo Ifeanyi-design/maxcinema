@@ -39,6 +39,7 @@
 
             <!-- Trigger Backup -->
             <form id="backupForm" method="POST" action="{{ url_for('admin.backup_trigger') }}" class="flex items-center gap-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <label class="flex items-center gap-2 text-sm text-gray-300">
                     <input type="checkbox" name="include_telegram" checked class="rounded bg-gray-700 border-gray-600 text-red-600 focus:ring-red-500">
                     Upload to Telegram
@@ -103,6 +104,7 @@
             <div class="bg-gray-800 rounded-xl border border-gray-700 p-6">
                 <h2 class="text-lg font-semibold mb-4">Restore from Backup</h2>
                 <form method="POST" action="{{ url_for('admin.backup_restore') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-4">
                         <label class="block text-sm font-medium text-gray-300 mb-1">Select backup file</label>
                         <select name="filepath" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-2 focus:ring-red-500 focus:border-transparent" required>
@@ -122,6 +124,7 @@
             <div class="bg-gray-800 rounded-xl border border-gray-700 p-6">
                 <h2 class="text-lg font-semibold mb-4">Restore from Telegram</h2>
                 <form method="POST" action="{{ url_for('admin.backup_restore') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="source" value="telegram">
                     <div class="mb-4">
                         <label class="block text-sm font-medium text-gray-300 mb-1">Telegram File ID (leave empty for latest)</label>
@@ -138,6 +141,7 @@
         <div class="bg-gray-800 rounded-xl border border-gray-700 p-6 mt-6">
             <h2 class="text-lg font-semibold mb-4">Upload Backup File</h2>
             <form method="POST" action="{{ url_for('admin.backup_upload') }}" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="mb-4">
                     <label class="block text-sm font-medium text-gray-300 mb-1">Select backup file (.sql or .sql.gz)</label>
                     <input type="file" name="backup_file" accept=".sql,.sql.gz,.gz" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-2 focus:ring-red-500 focus:border-transparent" required>
@@ -168,8 +172,13 @@ document.getElementById('backupForm')?.addEventListener('submit', function(e) {
     
     const formData = new FormData(form);
     
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     fetch(form.action, {
         method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRFToken': csrfToken
+        },
         body: formData
     })
     .then(r => r.json())

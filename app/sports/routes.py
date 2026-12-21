@@ -12,7 +12,7 @@ from .services import (
     get_match_state,
 )
 from .stream_resolver import resolve_demo_stream, resolve_stream
-from ..models import SportsCompetition, SportsMatch
+from ..models import SportsCompetition, SportsMatch, SportsStanding
 
 
 @sports_bp.route("/")

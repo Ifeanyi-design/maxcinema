@@ -23,6 +23,11 @@ document.addEventListener('submit', function(e) {
     }
 });
 
+function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? (meta.getAttribute('content') || '') : '';
+}
+
 function handleCommentSubmit(form) {
     let videoId = form.dataset.videoId;
     // Check if we are on a trailer page based on the Form ID
@@ -34,7 +39,8 @@ function handleCommentSubmit(form) {
     let formData = new URLSearchParams(new FormData(form));
 
     fetch(`/comment/add/${videoId}${typePath}`, { 
-        method: 'POST', 
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCsrfToken() },
         body: formData 
     })
     .then(res => res.json())
@@ -137,7 +143,10 @@ document.addEventListener('click', function(e) {
 
         fetch(`/comment/reply/${videoId}${typePath}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': getCsrfToken()
+            },
             body: new URLSearchParams({ name, email, text, parent_id: parentId })
         })
         .then(res => res.json())

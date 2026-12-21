@@ -26,7 +26,7 @@ def view_trailers(page=1):
     return render_template("admin/trailers.html", trailers=trailers, total_movies=total_movies, total_series=total_series, total_trailers=total_trailers, total_users=total_users, total_views=total_views, total_requests=total_requests)
 
 
-@admin_bp.route("/delete-trailer/<int:trailer_id>", methods=["GET", "POST"])
+@admin_bp.route("/delete-trailer/<int:trailer_id>", methods=["POST"])
 @login_required
 @admin_required
 def delete_trailer(trailer_id):

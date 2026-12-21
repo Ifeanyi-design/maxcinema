@@ -447,9 +447,13 @@ document.addEventListener('DOMContentLoaded', () => {
         star.addEventListener('mouseleave', () => updateStars(currentRating || 0, currentRating > 0));
 
         star.addEventListener('click', () => {
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
             fetch(`/rate/${videoId}`, {
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'},
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfMeta ? (csrfMeta.getAttribute('content') || '') : ''
+                },
                 body: JSON.stringify({rating: parseFloat(val)})
             })
             .then(res => res.json())

@@ -236,8 +236,8 @@
     <script>
 document.getElementById('shareBtn').addEventListener('click', async () => {
     const shareData = {
-        title: '{{ trailer.name }} | MaxCinema',
-        text: 'Check out the trailer for {{ trailer.name }} on MaxCinema!',
+        title: {{ (trailer.name ~ ' | MaxCinema')|tojson }},
+        text: {{ ('Check out the trailer for ' ~ trailer.name ~ ' on MaxCinema!')|tojson }},
         url: window.location.href,
     };
 

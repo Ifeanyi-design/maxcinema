@@ -100,7 +100,7 @@ def edit_video(video_id, prev):
     return render_template("admin/video_edit.html", form=form, video=video, prev=prev)
 
 
-@admin_bp.route('/delete_video/<prev>/<int:video_id>', methods=['POST', 'GET'])
+@admin_bp.route('/delete_video/<prev>/<int:video_id>', methods=['POST'])
 @login_required
 @admin_required
 def delete_video(video_id, prev):
