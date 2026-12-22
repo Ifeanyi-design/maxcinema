@@ -1,4 +1,4 @@
-from flask import jsonify, render_template, request
+from flask import abort, jsonify, redirect, render_template, request, url_for
 
 from . import sports_bp
 from ..seo import build_page_seo
@@ -38,11 +38,16 @@ def index():
 
 @sports_bp.route("/football")
 def football():
-    return index()
+    return redirect(url_for("sports.index"), code=301)
 
 
 @sports_bp.route("/<sport_slug>")
 def sport_home(sport_slug):
+    from ..models import SportsSport
+
+    sport = SportsSport.query.filter_by(slug=sport_slug, enabled=True).first()
+    if not sport:
+        abort(404)
     matches = get_featured_matches()
     competitions = get_enabled_competitions(sport_slug)
     return render_template(
@@ -52,8 +57,8 @@ def sport_home(sport_slug):
         competitions=competitions,
         active_sport=sport_slug,
         seo=build_page_seo(
-            title="Sports Hub - Live Scores & Fixtures | MaxCinema",
-            description="Follow live sports fixtures, scores, standings, and match timelines on MaxCinema Sports Hub.",
+            title=f"Sports Hub - Live {sport.name} Scores & Fixtures | MaxCinema",
+            description=f"Follow live {sport.name.lower()} fixtures, scores, standings, and match timelines on MaxCinema Sports Hub.",
             canonical_path=request.path,
         ),
         dark=True,

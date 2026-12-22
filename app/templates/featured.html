@@ -33,8 +33,8 @@
                 {# Set variables to handle both types with one HTML block #}
                 {% set detail_url = video_entry_url(video) %}
                 
-                <div class="group relative flex flex-col bg-white rounded-lg shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100 cursor-pointer"
-                     onclick="window.location.href='{{ detail_url }}'">
+                <a class="group relative flex flex-col bg-white rounded-lg shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100 cursor-pointer"
+                     href="{{ detail_url }}">
                     
                     <div class="absolute top-2 left-2 z-40 bg-black/70 backdrop-blur-sm text-white rounded px-2 py-1 flex items-center gap-1 shadow-md">
                         <i class="fas fa-star text-yellow-400 text-[10px]"></i>
@@ -68,7 +68,7 @@
                             </span>
                         </div>
                     </div>
-                </div>
+                </a>
             {% endfor %}
         </div>
 

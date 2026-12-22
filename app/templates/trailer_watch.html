@@ -190,8 +190,8 @@
             </div>
             <div class="flex flex-col p-4 gap-4">
                 {% for trailer in trending_trailers %}
-                    <div class="group flex items-center gap-3 bg-[#222] hover:bg-[#282828] rounded-xl overflow-hidden h-20 transition-all cursor-pointer border border-white/5" 
-                        onclick="window.location.href='{{ url_for('main.watch_trailer', det='trailer_watch', name=trailer.slug) }}'">
+                    <a class="group flex items-center gap-3 bg-[#222] hover:bg-[#282828] rounded-xl overflow-hidden h-20 transition-all cursor-pointer border border-white/5" 
+                        href="{{ url_for('main.watch_trailer', det='trailer_watch', name=trailer.slug) }}">
                         <div class="w-24 h-full relative flex-shrink-0">
                             <img src="{{ trailer.image }}" alt="{{ trailer.name }}" loading="lazy" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
                         </div>
@@ -201,7 +201,7 @@
                             </h3>
                             <p class="text-[8px] text-gray-500 font-bold uppercase mt-1">{{ trailer.date_added.strftime('%Y') }}</p>
                         </div>
-                    </div>
+                    </a>
                 {% endfor %}
             </div>
         </section>

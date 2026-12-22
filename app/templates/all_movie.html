@@ -16,13 +16,13 @@
 
         <div id="genreContainer" class="hidden md:block bg-white border-x border-gray-100 px-4 py-4 shadow-inner transition-all duration-300 ease-in-out">
             <div class="flex flex-wrap gap-2 justify-center md:justify-start">
-                <a href="{{ url_for('main.navbar', nav='all_movies') }}" 
+                <a href="{{ url_for('main.navbar', nav='all_movie') }}" 
                    class="px-4 py-1.5 bg-[#830506] text-white rounded-md font-bold text-[10px] uppercase shadow-sm">
                    All
                 </a>
                 
                 {% for genre in ['Action', 'Adventure', 'Anime', 'Animation', 'Crime', 'Comedy', 'Chinese', 'Drama', 'Fantasy', 'Hollywood', 'Horror', 'Mystery', 'Nollywood', 'Old', 'Sci-Fi', 'Indian', 'Korean'] %}
-                <a href="{{ url_for('main.genre', page='1', contain='movie', genre_type=genre) }}" 
+                <a href="{{ url_for('main.genre', contain='movie', genre_type=genre) }}" 
                    class="px-3 py-1.5 bg-gray-50 border border-gray-200 text-gray-600 rounded-md font-bold text-[10px] uppercase hover:bg-[#830506] hover:text-white hover:border-[#830506] transition-colors">
                     {{ genre }}
                 </a>

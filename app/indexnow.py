@@ -76,11 +76,14 @@ def get_indexnow_key_record():
 
 
 def _external_url(endpoint, **values):
+    base = get_site_base_url()
     if has_request_context():
-        return url_for(endpoint, _external=True, **values)
+        path = url_for(endpoint, _external=False, **values)
+        return f"{base}/{path.lstrip('/')}" if path != "/" else f"{base}/"
 
-    with current_app.test_request_context(base_url=get_site_base_url()):
-        return url_for(endpoint, _external=True, **values)
+    with current_app.test_request_context(base_url=base):
+        path = url_for(endpoint, _external=False, **values)
+        return f"{base}/{path.lstrip('/')}" if path != "/" else f"{base}/"
 
 
 def _supporting_urls():

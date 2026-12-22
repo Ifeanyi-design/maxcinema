@@ -627,7 +627,7 @@ def build_collection_seo(
         list_entries.append({
             "@type": "ListItem",
             "position": position,
-            "url": video_url(item),
+            "url": video_entry_url(item),
             "name": item.name,
         })
     schemas: list[dict[str, Any]] = [_breadcrumb([("Home", absolute_url("/")), (title, canonical)])]

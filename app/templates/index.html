@@ -104,7 +104,7 @@
         </button>
     <div id="comingSoonRail" class="flex overflow-x-auto gap-3 p-3 rounded-b-2xl scrollbar-hide scroll-smooth">
         {% for u in upcoming_titles %}
-            <a href="{% if u.type == 'series' %}{{ url_for('main.series_details', det='series', name=(u.slug or u.name), id=u.id, season=u.season or 1, episode=u.episode or 1) }}{% else %}{{ url_for('main.movie_details', det='movie', name=(u.slug or u.name), id=u.id) }}{% endif %}"
+            <a href="{{ u.url or (url_for('main.series_details', det='series', name=(u.slug or u.name), id=u.id, season=u.season or 1, episode=u.episode or 1) if u.type == 'series' else url_for('main.movie_details', det='movie', name=(u.slug or u.name), id=u.id)) }}"
            class="download-ad-trigger group flex-none w-[140px] md:w-[170px] bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-lg transition-all hover:-translate-y-0.5 overflow-hidden">
             <div class="relative aspect-[2/3] bg-gray-100">
                 <img src="{{ u.image }}" alt="{{ u.name }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy">
@@ -236,10 +236,15 @@
         </div>
 
         <div class="md:hidden w-full border-x border-b border-gray-100 bg-gray-50 p-2 flex items-center justify-center gap-2 shadow-inner">
-            {% for nav_item in ['MOVIE', 'SERIES', 'TRAILERS', 'TRENDING'] %}
-                <a href="{{ url_for('main.navbar', nav='all_' ~ nav_item|lower if nav_item != 'TRENDING' else 'trending') }}" 
+            {% for nav_label, nav_href in [
+                ('MOVIE', url_for('main.navbar', nav='all_movie')),
+                ('SERIES', url_for('main.navbar', nav='all_series')),
+                ('TRAILERS', url_for('main.trailer')),
+                ('TRENDING', url_for('main.trending'))
+            ] %}
+                <a href="{{ nav_href }}" 
                    class="flex-1 text-center text-[10px] font-black bg-white border border-gray-200 text-gray-500 py-2 rounded-lg hover:bg-[#830506] hover:text-white hover:border-[#830506] transition-all shadow-sm uppercase tracking-wide">
-                   {{ nav_item }}
+                   {{ nav_label }}
                 </a>
             {% endfor %}
         </div>
@@ -389,7 +394,7 @@
 
                     <div class="flex flex-col">
                         {% for item in cat.data %}
-                        <div onclick="window.location.href='{% if cat.type == 'trailer' %}{{ url_for('main.watch_trailer', det='trailer_watch', name=item.slug) }}{% else %}{{ video_entry_url(item) }}{% endif %}'"
+                        <a href="{% if cat.type == 'trailer' %}{{ url_for('main.watch_trailer', det='trailer_watch', name=item.slug) }}{% else %}{{ video_entry_url(item) }}{% endif %}"
                             class="group flex items-center gap-3 p-2 hover:bg-gray-50 transition-colors cursor-pointer border-b border-gray-50 last:border-0">
                             
                             <div class="flex-shrink-0 w-16 h-12 rounded overflow-hidden relative">
@@ -404,7 +409,7 @@
                                     <span>{{ (item.updated_at or item.date_added).strftime('%b %d, %Y') }}</span>
                                 </div>
                             </div>
-                        </div>
+                        </a>
                         {% endfor %}
                     </div>
 
