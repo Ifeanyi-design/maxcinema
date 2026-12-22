@@ -31,6 +31,7 @@ from .seo import (
     movie_is_indexable,
     season_is_indexable,
     season_url,
+    video_entry_url,
     video_slug,
     video_url,
 )
@@ -200,9 +201,18 @@ def ping_search_engines():
 
 @main_bp.route("/robots.txt")
 def robots_txt():
+    # Disallow only non-HTML AJAX, tracking, health-ping, and redirect-helper
+    # endpoints so crawlers focus budget on real catalog pages. Do not block
+    # /api/ (public Sports JSON), /admin/ (auth-protected + noindex), or
+    # noindex HTML pages that Google must crawl in order to observe noindex.
     body = "\n".join([
         "User-agent: *",
         "Allow: /",
+        "Disallow: /live_search",
+        "Disallow: /rate/",
+        "Disallow: /track/",
+        "Disallow: /ping",
+        "Disallow: /watch_download/",
         f"Sitemap: {get_site_base_url()}/sitemap.xml",
     ])
     response = make_response(body)
@@ -397,9 +407,13 @@ def safe_populate_bulk(retries=5, delay=0.2):
         print("Failed to populate RecentItem after multiple retries (bulk).")
 safe_populate = safe_populate_bulk
 
-@main_bp.route('/')
+@main_bp.route('/', defaults={'page': 1})
 @main_bp.route('/<int:page>')
 def index(page=1):
+    if page < 1:
+        abort(404)
+    if page == 1 and request.path.rstrip("/") == "/1":
+        return redirect(url_for("main.index"), code=301)
     per_page = 24
     today = (datetime.utcnow() + timedelta(hours=1)).date()  # Africa/Lagos
     features = AllVideo.query.filter_by(featured=True, active=True).order_by(AllVideo.date_added.desc()).limit(8).all()
@@ -453,6 +467,7 @@ def index(page=1):
             "released_date": v.released_date,
             "season": None,
             "episode": None,
+            "url": video_entry_url(v),
         })
 
     nearest_episode_by_series = {}
@@ -482,6 +497,7 @@ def index(page=1):
             "released_date": ep.released_date,
             "season": season_no,
             "episode": episode_no,
+            "url": video_url(parent_video, season=season_no, episode=episode_no),
         })
 
     upcoming_titles = sorted(upcoming_titles, key=lambda x: x["released_date"])[:8]
@@ -526,6 +542,8 @@ def index(page=1):
         .order_by(RecentItem.date_added.desc(), RecentItem.id.desc())
         .paginate(page=page, per_page=per_page, error_out=False)
     )
+    if page > 1 and (recent_paginated.pages == 0 or page > recent_paginated.pages):
+        abort(404)
 
     # Collect IDs for this page
     video_ids = [r.video_id for r in recent_paginated.items if r.video_id]
@@ -643,6 +661,7 @@ def release_calendar():
                 "released_date": v.released_date,
                 "season": None,
                 "episode": None,
+                "url": video_entry_url(v),
             })
 
         for ep in episode_rows:
@@ -662,6 +681,7 @@ def release_calendar():
                 "released_date": ep.released_date,
                 "season": season_no,
                 "episode": episode_no,
+                "url": video_url(parent_video, season=season_no, episode=episode_no),
             })
 
         merged.sort(key=lambda x: (x["released_date"], x["title"]))
@@ -691,9 +711,13 @@ def release_calendar():
         ),
     )
 
+@main_bp.route("/featured", defaults={"page": 1})
 @main_bp.route("/featured/<int:page>")
-@main_bp.route("/featured")
 def featured(page=1):
+    if page < 1:
+        abort(404)
+    if page == 1 and request.path.rstrip("/") == "/featured/1":
+        return redirect(url_for("main.featured"), code=301)
     per_page = 24
     feature = True
     series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
@@ -710,7 +734,7 @@ def featured(page=1):
     )
     return render_template("featured.html", trending_series=series_trend, trending_movie=movie_trend, videos=featured_videos, feature=feature, trending_trailers=trending_trailers, seo=seo)
 
-@main_bp.route("/search_result")
+@main_bp.route("/search_result", defaults={"page": 1})
 @main_bp.route("/search_result/<int:page>")
 def search_result(page=1):
     per_page=24
@@ -840,9 +864,14 @@ def street_fighter_guide():
         ),
     )
 
-@main_bp.route("/genre/<string:contain>/<string:genre_type>")
+@main_bp.route("/genre/<string:contain>/<string:genre_type>", defaults={"page": 1})
 @main_bp.route("/genre/<string:contain>/<string:genre_type>/page/<int:page>")
 def genre(genre_type, contain="movie", page=1):
+    if contain not in {"all", "movie", "series"} or page < 1:
+        abort(404)
+    if page == 1 and request.path.rstrip("/").endswith("/page/1"):
+        return redirect(url_for("main.genre", contain=contain, genre_type=genre_type), code=301)
+
     per_page = 24
     
     # 1. Define Region Mapping
@@ -855,18 +884,19 @@ def genre(genre_type, contain="movie", page=1):
         'Chinese': 'China'
     }
 
+    type_filters = []
+    if contain == 'movie':
+        type_filters.append(AllVideo.type == "movie")
+    elif contain == 'series':
+        type_filters.append(AllVideo.type == "series")
+
     if genre_type == 'Hollywood':
         # Special check for Hollywood to catch BOTH "USA" and "United States"
-        if contain == 'movie':
-            videos = AllVideo.query.filter(
-                or_(AllVideo.country.ilike('%USA%'), AllVideo.country.ilike('%United States%')),
-                AllVideo.active == True, AllVideo.type == "movie"
-            ).order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
-        else:
-            videos = AllVideo.query.filter(
-                or_(AllVideo.country.ilike('%USA%'), AllVideo.country.ilike('%United States%')),
-                AllVideo.active == True
-            ).order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
+        videos = AllVideo.query.filter(
+            or_(AllVideo.country.ilike('%USA%'), AllVideo.country.ilike('%United States%')),
+            AllVideo.active == True,
+            *type_filters,
+        ).order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
         
         # Create the mock genre for the title
         class MockGenre:
@@ -878,16 +908,11 @@ def genre(genre_type, contain="movie", page=1):
         search_country = region_map[genre_type]
         
         # Filter by COUNTRY, not Genre
-        if contain != 'movie':
-            videos = AllVideo.query.filter(
-                AllVideo.country.ilike(f'%{search_country}%'), 
-                AllVideo.active == True
-            ).order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
-        else:
-            videos = AllVideo.query.filter(
-                AllVideo.country.ilike(f'%{search_country}%'), 
-                AllVideo.active == True, AllVideo.type == "movie"
-            ).order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
+        videos = AllVideo.query.filter(
+            AllVideo.country.ilike(f'%{search_country}%'), 
+            AllVideo.active == True,
+            *type_filters,
+        ).order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
         # Create a fake genre object so your template doesn't crash if it uses {{ genre.name }}
         class MockGenre:
             def __init__(self, name):
@@ -896,16 +921,11 @@ def genre(genre_type, contain="movie", page=1):
 
     elif genre_type == "Old":
         # Adjust the year (2000, 2010) to whatever you consider "Old"
-        if contain != 'movie':
-            videos = AllVideo.query.filter(
-                AllVideo.year_produced < 2010, 
-                AllVideo.active == True
-            ).order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
-        else:
-            videos = AllVideo.query.filter(
-                AllVideo.year_produced < 2010, 
-                AllVideo.active == True, AllVideo.type == "movie"
-            ).order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
+        videos = AllVideo.query.filter(
+            AllVideo.year_produced < 2010, 
+            AllVideo.active == True,
+            *type_filters,
+        ).order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
         class MockGenre:
             def __init__(self, name): self.name = name
         genre = MockGenre(name="Classic Movies")
@@ -918,59 +938,35 @@ def genre(genre_type, contain="movie", page=1):
             def __init__(self, name): self.name = name
         genre = MockGenre(name="Anime")
 
-        if contain != 'movie':
-            videos = (
-                AllVideo.query.join(AllVideo.genres)
-                .filter(
-                    Genre.name == "Animation",   # Looks for 'Animation'
-                    AllVideo.country == "Japan", # AND 'Japan'
-                    AllVideo.active == True
-                )
-                .order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
+        videos = (
+            AllVideo.query.join(AllVideo.genres)
+            .filter(
+                Genre.name == "Animation",   # Looks for 'Animation'
+                AllVideo.country == "Japan", # AND 'Japan'
+                AllVideo.active == True,
+                *type_filters,
             )
-        else:
-            videos = (
-                AllVideo.query.join(AllVideo.genres)
-                .filter(
-                    Genre.name == "Animation",   # Looks for 'Animation'
-                    AllVideo.country == "Japan", # AND 'Japan'
-                    AllVideo.active == True, 
-                    AllVideo.type == "movie"
-                )
-                .order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
-            )
+            .order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
+        )
 
     elif genre_type == "Sci-Fi":
         genre = Genre.query.filter_by(name="Science Fiction").first_or_404()
-        if contain != 'movie':
-            videos = (
-                AllVideo.query.join(AllVideo.genres)
-                .filter(Genre.name == "Science Fiction", AllVideo.active == True)
-                .paginate(page=page, per_page=per_page)
-            )
-        else:
-            videos = (
-                AllVideo.query.join(AllVideo.genres)
-                .filter(Genre.name == "Science Fiction", AllVideo.active == True, AllVideo.type == "movie")
-                .paginate(page=page, per_page=per_page)
-            )
+        videos = (
+            AllVideo.query.join(AllVideo.genres)
+            .filter(Genre.name == "Science Fiction", AllVideo.active == True, *type_filters)
+            .order_by(AllVideo.date_added.desc())
+            .paginate(page=page, per_page=per_page)
+        )
 
     # 4. Standard Genres (Action, Comedy, etc.)
     else:
         genre = Genre.query.filter_by(name=genre_type).first_or_404()
-        
-        if contain != 'movie':
-            videos = (
-                AllVideo.query.join(AllVideo.genres)
-                .filter(Genre.name == genre_type, AllVideo.active == True)
-                .paginate(page=page, per_page=per_page)
-            )
-        else:
-            videos = (
-                AllVideo.query.join(AllVideo.genres)
-                .filter(Genre.name == genre_type, AllVideo.active == True, AllVideo.type == "movie")
-                .paginate(page=page, per_page=per_page)
-            )
+        videos = (
+            AllVideo.query.join(AllVideo.genres)
+            .filter(Genre.name == genre_type, AllVideo.active == True, *type_filters)
+            .order_by(AllVideo.date_added.desc())
+            .paginate(page=page, per_page=per_page)
+        )
 
     # --- Sidebar Data (Unchanged) ---
     series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
@@ -978,8 +974,8 @@ def genre(genre_type, contain="movie", page=1):
     trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
     
     seo = build_collection_seo(
-        title=f"{genre.name} {'Movies' if contain == 'movie' else 'Movies & TV Series'}",
-        description=f"Browse the latest {genre.name} {'movies' if contain == 'movie' else 'movies and TV series'} on MaxCinema.",
+        title=f"{genre.name} {'Movies' if contain == 'movie' else ('TV Series' if contain == 'series' else 'Movies & TV Series')}",
+        description=f"Browse the latest {genre.name} {'movies' if contain == 'movie' else ('TV series' if contain == 'series' else 'movies and TV series')} on MaxCinema.",
         canonical_path=(
             url_for("main.genre", contain=contain, genre_type=genre_type, page=page)
             if page > 1 else url_for("main.genre", contain=contain, genre_type=genre_type)
@@ -987,6 +983,7 @@ def genre(genre_type, contain="movie", page=1):
         items=videos.items,
         keywords=[genre.name, contain, "movies", "TV series"],
         page=page,
+        robots="noindex,follow" if (page > 1 or videos.total == 0) else None,
     )
     return render_template("genre.html", 
                            genre_type=genre_type, 
@@ -1687,9 +1684,9 @@ def watch_trailer(det="trailer_watch", name=None):
 @main_bp.route("/trending", defaults={"type": "all"})
 @main_bp.route("/trending/<string:type>")
 def trending(type="all"):
-    # The old /trending/movie and /trending/series URLs rendered the exact
+    # The old /trending/movie, /trending/series, and /trending/all URLs rendered the exact
     # same page. Consolidate them to one URL so they do not split authority.
-    if type != "all":
+    if type != "all" or request.path.rstrip("/") == "/trending/all":
         return redirect(url_for("main.trending"), code=301)
 
     series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).limit(10).all()
@@ -1730,9 +1727,13 @@ def trending(type="all"):
     )
     return render_template(f"trending.html", old_but_gold=old_but_gold, get_started_items=get_started_items, trending_series=series_trend, trending_movie=movie_trend, trending_actions=trending_action, trending_animations=trending_animation, trending_sci_fic=trending_sci_fi, seo=seo)
 
-@main_bp.route("/trailers")
+@main_bp.route("/trailers", defaults={"page": 1})
 @main_bp.route("/trailers/<int:page>")
 def trailer(page=1):
+    if page < 1:
+        abort(404)
+    if page == 1 and request.path.rstrip("/") == "/trailers/1":
+        return redirect(url_for("main.trailer"), code=301)
     dark = True
     trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
     trailers = True
@@ -1819,9 +1820,26 @@ def series_download(type, name, id, season, episode):
         trending_trailers=trending_trailers
     )
 
-@main_bp.route("/nav/<nav>")
+@main_bp.route("/nav/all_movies/<int:page>")
+def navbar_legacy_all_movies(page):
+    if page < 1:
+        abort(404)
+    return redirect(url_for("main.navbar", nav="all_movie", page=page), code=301)
+
+
+@main_bp.route("/nav/trailers/<int:page>")
+@main_bp.route("/nav/all_trailers/<int:page>")
+def navbar_legacy_trailers(page):
+    if page < 1:
+        abort(404)
+    return redirect(url_for("main.trailer", page=page), code=301)
+
+
+@main_bp.route("/nav/<nav>", defaults={"page": 1})
 @main_bp.route("/nav/<nav>/<int:page>")
 def navbar(nav, page=1):
+    if page < 1:
+        abort(404)
     # Normalize historic and duplicate navigation URLs before doing queries.
     if nav == "all_movies":
         return redirect(url_for("main.navbar", nav="all_movie", page=page), code=301)
@@ -1830,6 +1848,10 @@ def navbar(nav, page=1):
     if nav == "trending":
         return redirect(url_for("main.trending"), code=301)
     if nav not in {"all_movie", "all_series", "request"}:
+        abort(404)
+    if page == 1 and request.path.rstrip("/").endswith("/1"):
+        return redirect(url_for("main.navbar", nav=nav), code=301)
+    if nav == "request" and page > 1:
         abort(404)
 
     dark = False
@@ -2477,7 +2499,7 @@ def live_search():
             "name": video.name,
             "image": video.image, # Ensure you have this column or use a placeholder
             "year": video.date_added.year,
-            "url": video_url(video)
+            "url": video_entry_url(video)
         })
 
     return jsonify(suggestions)

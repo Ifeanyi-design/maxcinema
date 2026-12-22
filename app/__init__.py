@@ -29,9 +29,11 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
     # Keep internal movie and series links on their canonical public URLs.
+    from .seo import absolute_url
     app.jinja_env.globals["video_url"] = video_url
     app.jinja_env.globals["video_entry_url"] = video_entry_url
     app.jinja_env.globals["season_url"] = season_url
+    app.jinja_env.globals["absolute_url"] = absolute_url
     
     # Initialize extensions
     db.init_app(app)
