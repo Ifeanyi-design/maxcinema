@@ -16,10 +16,59 @@
 {% endblock %}
 
 {% block content %}
-<header class="mx-auto mt-20 mb-5 max-w-[1600px] px-4 lg:px-8 text-center">
-    <p class="text-[10px] font-black uppercase tracking-[0.25em] text-[#830506]">MaxCinema</p>
-    <h1 class="mt-1 text-2xl font-black tracking-tight text-gray-900 md:text-4xl">Latest Movies, TV Series &amp; Anime</h1>
-    <p class="mx-auto mt-2 max-w-2xl text-sm text-gray-600">Discover recently added movies, series, anime, and trailers in one place.</p>
+<header class="mx-auto mt-5 mb-6 max-w-[1600px] px-2 lg:px-4">
+    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#140406] via-[#260609] to-[#0d0d12] text-white border border-white/10 shadow-xl px-5 py-6 md:px-8 md:py-8">
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            <div class="max-w-2xl">
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#830506] px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-white">
+                        <i class="fa-solid fa-clapperboard text-yellow-300" aria-hidden="true"></i> MaxCinema
+                    </span>
+                    {% if holiday_theme_active %}
+                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-900/80 border border-yellow-300/30 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-yellow-200">
+                        <span aria-hidden="true">&#10052;</span> Holiday Edition
+                    </span>
+                    {% endif %}
+                </div>
+                <h1 class="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight leading-tight text-white">
+                    Latest Movies, TV Series &amp; Anime
+                </h1>
+                <p class="mt-2 text-xs sm:text-sm text-gray-300 max-w-xl leading-relaxed">
+                    Discover freshly added Hollywood, Nollywood, K-Drama, Anime, trailers, and live sports updates in one fast catalog.
+                </p>
+                <div class="mt-4 flex flex-wrap items-center gap-2">
+                    <a href="{{ url_for('main.navbar', nav='all_movie') }}" class="inline-flex items-center gap-1.5 rounded-full bg-[#830506] hover:bg-red-700 px-4 py-2 text-[11px] font-black uppercase tracking-wider text-white transition shadow-md">
+                        <i class="fa-solid fa-film" aria-hidden="true"></i> Browse Movies
+                    </a>
+                    <a href="{{ url_for('main.navbar', nav='all_series') }}" class="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-4 py-2 text-[11px] font-black uppercase tracking-wider text-white transition">
+                        <i class="fa-solid fa-tv" aria-hidden="true"></i> TV Series
+                    </a>
+                    <a href="{{ url_for('main.social_page') }}" class="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-4 py-2 text-[11px] font-black uppercase tracking-wider text-white transition">
+                        <i class="fa-solid fa-play" aria-hidden="true"></i> SocialClips
+                    </a>
+                </div>
+            </div>
+
+            {% if features and page == 1 %}
+            {% set hero_pick = features[0] %}
+            <a href="{{ video_entry_url(hero_pick) }}"
+               class="group flex items-center gap-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 p-3 transition max-w-md lg:w-[340px] shrink-0">
+                <img src="{{ hero_pick.image }}"
+                     alt="{{ hero_pick.name }}"
+                     fetchpriority="high"
+                     class="w-16 h-24 sm:w-20 sm:h-28 object-cover rounded-lg shadow-lg shrink-0 group-hover:scale-105 transition-transform duration-300">
+                <div class="min-w-0">
+                    <span class="text-[10px] font-black uppercase tracking-widest text-yellow-300">Top Spotlight</span>
+                    <p class="mt-1 text-sm sm:text-base font-black text-white line-clamp-2 group-hover:text-red-300 transition-colors">{{ hero_pick.name }}</p>
+                    <div class="mt-1.5 flex items-center gap-2 text-[11px] text-gray-300 font-bold">
+                        <span><i class="fas fa-star text-yellow-400 mr-1" aria-hidden="true"></i>{{ hero_pick.rating | round(1) }}</span>
+                        <span class="uppercase px-1.5 py-0.5 rounded bg-white/10 text-[9px]">{{ hero_pick.type }}</span>
+                    </div>
+                </div>
+            </a>
+            {% endif %}
+        </div>
+    </div>
 </header>
 
 <section id="recentlyViewedSection" class="hidden mx-auto my-6 px-2 lg:px-4 max-w-[1600px]">
@@ -30,18 +79,18 @@
                 Hide
             </button>
             <span class="text-[10px] text-gray-300 font-bold uppercase tracking-wider">Recent 8</span>
-            <button id="recentScrollLeft" type="button" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white text-white text-xs transition-all flex items-center justify-center border border-white/20">
-                <i class="fa-solid fa-chevron-left"></i>
+            <button id="recentScrollLeft" type="button" aria-label="Scroll recently viewed left" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white hover:text-black text-white text-xs transition-all flex items-center justify-center border border-white/20">
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
             </button>
-            <button id="recentScrollRight" type="button" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white text-white text-xs transition-all flex items-center justify-center border border-white/20">
-                <i class="fa-solid fa-chevron-right"></i>
+            <button id="recentScrollRight" type="button" aria-label="Scroll recently viewed right" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white hover:text-black text-white text-xs transition-all flex items-center justify-center border border-white/20">
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
             </button>
         </div>
     </div>
     <div id="recentlyViewedBody" class="relative">
-        <div class="pointer-events-none absolute left-0 top-0 h-full w-6 bg-gradient-to-r from-white to-transparent z-10"></div>
-        <div class="pointer-events-none absolute right-0 top-0 h-full w-6 bg-gradient-to-l from-white to-transparent z-10"></div>
-        <div id="recentlyViewedGrid" class="flex overflow-x-auto gap-1.5 md:gap-2 p-1.5 md:p-2 bg-white border-x border-b border-gray-100 rounded-b-2xl scrollbar-hide scroll-smooth"></div>
+        <div class="pointer-events-none absolute left-0 top-0 h-full w-6 bg-gradient-to-r from-white dark:from-[#141418] to-transparent z-10"></div>
+        <div class="pointer-events-none absolute right-0 top-0 h-full w-6 bg-gradient-to-l from-white dark:from-[#141418] to-transparent z-10"></div>
+        <div id="recentlyViewedGrid" class="flex overflow-x-auto gap-1.5 md:gap-2 p-1.5 md:p-2 bg-white dark:bg-[#141418] border-x border-b border-gray-100 dark:border-white/10 rounded-b-2xl scrollbar-hide scroll-smooth"></div>
     </div>
 </section>
 
@@ -50,18 +99,18 @@
         <h2 class="font-black text-white text-xs md:text-sm uppercase tracking-wide">Continue Watching</h2>
         <div class="flex items-center gap-2">
             <span class="text-[10px] text-gray-300 font-bold uppercase tracking-wider">Series Progress</span>
-            <button id="continueScrollLeft" type="button" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white text-white text-xs transition-all flex items-center justify-center border border-white/20">
-                <i class="fa-solid fa-chevron-left"></i>
+            <button id="continueScrollLeft" type="button" aria-label="Scroll continue watching left" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white hover:text-black text-white text-xs transition-all flex items-center justify-center border border-white/20">
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
             </button>
-            <button id="continueScrollRight" type="button" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white text-white text-xs transition-all flex items-center justify-center border border-white/20">
-                <i class="fa-solid fa-chevron-right"></i>
+            <button id="continueScrollRight" type="button" aria-label="Scroll continue watching right" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white hover:text-black text-white text-xs transition-all flex items-center justify-center border border-white/20">
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
             </button>
         </div>
     </div>
     <div id="continueWatchingBody" class="relative">
-        <div class="pointer-events-none absolute left-0 top-0 h-full w-6 bg-gradient-to-r from-white to-transparent z-10"></div>
-        <div class="pointer-events-none absolute right-0 top-0 h-full w-6 bg-gradient-to-l from-white to-transparent z-10"></div>
-        <div id="continueWatchingGrid" class="flex overflow-x-auto gap-2 p-2 bg-white border-x border-b border-gray-100 rounded-b-2xl scrollbar-hide scroll-smooth"></div>
+        <div class="pointer-events-none absolute left-0 top-0 h-full w-6 bg-gradient-to-r from-white dark:from-[#141418] to-transparent z-10"></div>
+        <div class="pointer-events-none absolute right-0 top-0 h-full w-6 bg-gradient-to-l from-white dark:from-[#141418] to-transparent z-10"></div>
+        <div id="continueWatchingGrid" class="flex overflow-x-auto gap-2 p-2 bg-white dark:bg-[#141418] border-x border-b border-gray-100 dark:border-white/10 rounded-b-2xl scrollbar-hide scroll-smooth"></div>
     </div>
 </section>
 
@@ -70,18 +119,18 @@
         <h2 class="font-black text-white text-xs md:text-sm uppercase tracking-wide">Your Watchlist</h2>
         <div class="flex items-center gap-2">
             <span class="text-[10px] text-gray-300 font-bold uppercase tracking-wider">Saved Titles</span>
-            <button id="watchlistScrollLeft" type="button" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white text-white text-xs transition-all flex items-center justify-center border border-white/20">
-                <i class="fa-solid fa-chevron-left"></i>
+            <button id="watchlistScrollLeft" type="button" aria-label="Scroll watchlist left" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white hover:text-black text-white text-xs transition-all flex items-center justify-center border border-white/20">
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
             </button>
-            <button id="watchlistScrollRight" type="button" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white text-white text-xs transition-all flex items-center justify-center border border-white/20">
-                <i class="fa-solid fa-chevron-right"></i>
+            <button id="watchlistScrollRight" type="button" aria-label="Scroll watchlist right" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white hover:text-black text-white text-xs transition-all flex items-center justify-center border border-white/20">
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
             </button>
         </div>
     </div>
     <div id="watchlistBody" class="relative">
-        <div class="pointer-events-none absolute left-0 top-0 h-full w-6 bg-gradient-to-r from-white to-transparent z-10"></div>
-        <div class="pointer-events-none absolute right-0 top-0 h-full w-6 bg-gradient-to-l from-white to-transparent z-10"></div>
-        <div id="watchlistGrid" class="flex overflow-x-auto gap-2 p-2 bg-white border-x border-b border-gray-100 rounded-b-2xl scrollbar-hide scroll-smooth"></div>
+        <div class="pointer-events-none absolute left-0 top-0 h-full w-6 bg-gradient-to-r from-white dark:from-[#141418] to-transparent z-10"></div>
+        <div class="pointer-events-none absolute right-0 top-0 h-full w-6 bg-gradient-to-l from-white dark:from-[#141418] to-transparent z-10"></div>
+        <div id="watchlistGrid" class="flex overflow-x-auto gap-2 p-2 bg-white dark:bg-[#141418] border-x border-b border-gray-100 dark:border-white/10 rounded-b-2xl scrollbar-hide scroll-smooth"></div>
     </div>
 </section>
 
@@ -91,29 +140,31 @@
         <h2 class="font-black text-white text-xs md:text-sm uppercase tracking-wide">Most Anticipated</h2>
         <span class="text-[10px] text-white/80 font-bold uppercase tracking-wider">Countdown</span>
     </div>
-    <div class="relative group/anticipated bg-white border-x border-b border-gray-100 rounded-b-2xl">
+    <div class="relative group/anticipated bg-white dark:bg-[#141418] border-x border-b border-gray-100 dark:border-white/10 rounded-b-2xl">
         <button type="button"
+                aria-label="Scroll upcoming titles left"
                 onclick="document.getElementById('comingSoonRail').scrollBy({left: -280, behavior: 'smooth'})"
-                class="absolute left-3 top-1/2 -translate-y-1/2 z-20 bg-white shadow-[0_5px_20px_rgba(0,0,0,0.15)] rounded-full w-10 h-10 hidden md:flex items-center justify-center hover:bg-[#830506] hover:text-white text-gray-700 transition-all opacity-0 group-hover/anticipated:opacity-100 border border-gray-100 cursor-pointer">
-            <i class="fa-solid fa-chevron-left"></i>
+                class="absolute left-3 top-1/2 -translate-y-1/2 z-20 bg-white/95 dark:bg-[#1e1e26]/95 shadow-lg rounded-full w-10 h-10 hidden md:flex items-center justify-center hover:bg-[#830506] hover:text-white text-gray-800 dark:text-gray-100 transition-all opacity-85 hover:opacity-100 border border-gray-200 dark:border-white/15 cursor-pointer">
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
         </button>
         <button type="button"
+                aria-label="Scroll upcoming titles right"
                 onclick="document.getElementById('comingSoonRail').scrollBy({left: 280, behavior: 'smooth'})"
-                class="absolute right-3 top-1/2 -translate-y-1/2 z-20 bg-white shadow-[0_5px_20px_rgba(0,0,0,0.15)] rounded-full w-10 h-10 hidden md:flex items-center justify-center hover:bg-[#830506] hover:text-white text-gray-700 transition-all opacity-0 group-hover/anticipated:opacity-100 border border-gray-100 cursor-pointer">
-            <i class="fa-solid fa-chevron-right"></i>
+                class="absolute right-3 top-1/2 -translate-y-1/2 z-20 bg-white/95 dark:bg-[#1e1e26]/95 shadow-lg rounded-full w-10 h-10 hidden md:flex items-center justify-center hover:bg-[#830506] hover:text-white text-gray-800 dark:text-gray-100 transition-all opacity-85 hover:opacity-100 border border-gray-200 dark:border-white/15 cursor-pointer">
+            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
         </button>
     <div id="comingSoonRail" class="flex overflow-x-auto gap-3 p-3 rounded-b-2xl scrollbar-hide scroll-smooth">
         {% for u in upcoming_titles %}
             <a href="{{ u.url or (url_for('main.series_details', det='series', name=(u.slug or u.name), id=u.id, season=u.season or 1, episode=u.episode or 1) if u.type == 'series' else url_for('main.movie_details', det='movie', name=(u.slug or u.name), id=u.id)) }}"
-           class="download-ad-trigger group flex-none w-[140px] md:w-[170px] bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-lg transition-all hover:-translate-y-0.5 overflow-hidden">
-            <div class="relative aspect-[2/3] bg-gray-100">
-                <img src="{{ u.image }}" alt="{{ u.name }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy">
+           class="download-ad-trigger group flex-none w-[140px] md:w-[170px] bg-white dark:bg-[#1b1b22] rounded-xl border border-gray-100 dark:border-white/10 shadow-sm hover:shadow-lg transition-all hover:-translate-y-0.5 overflow-hidden">
+            <div class="relative aspect-[2/3] bg-gray-100 dark:bg-white/5">
+                <img src="{{ u.image }}" alt="{{ u.name }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" decoding="async">
                 <span class="absolute top-2 right-2 bg-black/75 text-white text-[8px] font-black px-2 py-0.5 rounded uppercase">{{ u.badge or u.type }}</span>
             </div>
             <div class="p-2">
-                <p class="text-[11px] font-bold text-gray-900 line-clamp-2 leading-tight min-h-[30px]">{{ u.title or u.name }}</p>
-                <p class="text-[9px] text-gray-500 font-bold mt-1">Release: {{ u.released_date.strftime('%b %d, %Y') }}</p>
-                <p class="countdown-timer mt-1 text-[10px] font-black text-[#830506] uppercase tracking-wide"
+                <p class="text-[11px] font-bold text-gray-900 dark:text-gray-100 line-clamp-2 leading-tight min-h-[30px]">{{ u.title or u.name }}</p>
+                <p class="text-[9px] text-gray-500 dark:text-gray-400 font-bold mt-1">Release: {{ u.released_date.strftime('%b %d, %Y') }}</p>
+                <p class="countdown-timer mt-1 text-[10px] font-black text-[#830506] dark:text-red-400 uppercase tracking-wide"
                    data-release-date="{{ u.released_date.isoformat() }}">
                     Loading...
                 </p>
@@ -163,50 +214,51 @@
         </a>
     </div>
 
-    <div class="relative group/section mx-2 lg:mx-0 bg-white p-4 rounded-b-2xl border-x border-b border-gray-100 shadow-sm">
+    <div class="relative group/section mx-2 lg:mx-0 bg-white dark:bg-[#141418] p-4 rounded-b-2xl border-x border-b border-gray-100 dark:border-white/10 shadow-sm">
         
-        <button id="ScrollLeft" onclick="document.getElementById('featurecontain').scrollBy({left: -300, behavior: 'smooth'})" 
-                class="absolute left-4 top-1/2 -translate-y-1/2 z-30 bg-white shadow-[0_5px_20px_rgba(0,0,0,0.15)] rounded-full w-12 h-12 hidden md:flex items-center justify-center hover:bg-[#830506] hover:text-white text-gray-700 transition-all opacity-0 group-hover/section:opacity-100 border border-gray-100 hover:scale-110 cursor-pointer">
-            <i class="fa-solid fa-chevron-left"></i>
+        <button id="ScrollLeft" type="button" aria-label="Scroll featured hits left"
+                class="absolute left-3 top-1/2 -translate-y-1/2 z-30 bg-white/95 dark:bg-[#1e1e26]/95 shadow-lg rounded-full w-11 h-11 hidden md:flex items-center justify-center hover:bg-[#830506] hover:text-white text-gray-800 dark:text-gray-100 transition-all opacity-85 hover:opacity-100 border border-gray-200 dark:border-white/15 hover:scale-105 cursor-pointer">
+            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
         </button>
-        <button id="ScrollRight" onclick="document.getElementById('featurecontain').scrollBy({left: 300, behavior: 'smooth'})" 
-                class="absolute right-4 top-1/2 -translate-y-1/2 z-30 bg-white shadow-[0_5px_20px_rgba(0,0,0,0.15)] rounded-full w-12 h-12 hidden md:flex items-center justify-center hover:bg-[#830506] hover:text-white text-gray-700 transition-all opacity-0 group-hover/section:opacity-100 border border-gray-100 hover:scale-110 cursor-pointer">
-            <i class="fa-solid fa-chevron-right"></i>
+        <button id="ScrollRight" type="button" aria-label="Scroll featured hits right"
+                class="absolute right-3 top-1/2 -translate-y-1/2 z-30 bg-white/95 dark:bg-[#1e1e26]/95 shadow-lg rounded-full w-11 h-11 hidden md:flex items-center justify-center hover:bg-[#830506] hover:text-white text-gray-800 dark:text-gray-100 transition-all opacity-85 hover:opacity-100 border border-gray-200 dark:border-white/15 hover:scale-105 cursor-pointer">
+            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
         </button>
 
         <div id="featurecontain" class="flex overflow-x-auto gap-4 md:gap-6 w-full scroll-smooth snap-x scrollbar-hide pb-2">
             {% for featured in features %}
                 <a href="{{ video_entry_url(featured) }}"
-                   class="download-ad-trigger relative group flex flex-col flex-none w-[150px] md:w-[200px] snap-start overflow-hidden bg-white rounded-xl hover:-translate-y-1 transition-transform duration-300">
+                   class="download-ad-trigger relative group flex flex-col flex-none w-[150px] md:w-[200px] snap-start overflow-hidden bg-white dark:bg-[#141418] rounded-xl hover:-translate-y-1 transition-transform duration-300">
                     
-                    <div class="absolute top-2 left-2 z-40 bg-white/90 backdrop-blur-md text-gray-900 border border-gray-200 rounded-lg px-2 py-1 flex items-center gap-1 shadow-sm">
-                        <i class="fas fa-star text-yellow-500 text-[10px]"></i>
+                    <div class="absolute top-2 left-2 z-20 bg-white/90 dark:bg-black/80 backdrop-blur-md text-gray-900 dark:text-white border border-gray-200 dark:border-white/15 rounded-lg px-2 py-1 flex items-center gap-1 shadow-sm">
+                        <i class="fas fa-star text-yellow-500 text-[10px]" aria-hidden="true"></i>
                         <span class="text-[10px] font-black">{{ featured.rating | round(1) }}</span>
                     </div>
 
-                    <div class="relative w-full aspect-[2/3] rounded-xl overflow-hidden shadow-sm border border-gray-100">
+                    <div class="relative w-full aspect-[2/3] rounded-xl overflow-hidden shadow-sm border border-gray-100 dark:border-white/10 bg-gray-100 dark:bg-white/5">
                         <img src="{{ featured.image }}" 
                              alt="{{ featured.name }}" 
                              class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                             loading="lazy">
+                             {% if loop.index > 4 %}fetchpriority="low" loading="lazy"{% else %}loading="eager"{% endif %}
+                             decoding="async">
                         {% if (now.date() - featured.date_added.date()).days <= 7 %}
                         <span class="absolute top-2 right-2 bg-[#830506] text-white text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide">New</span>
                         {% endif %}
                         
                         <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-300">
                              <div class="bg-[#830506] h-10 w-10 rounded-full flex items-center justify-center shadow-lg transform scale-0 group-hover:scale-100 transition-transform duration-300 border-2 border-white">
-                                <i class="fa-solid fa-play text-white ml-0.5 text-sm"></i>
+                                <i class="fa-solid fa-play text-white ml-0.5 text-sm" aria-hidden="true"></i>
                              </div>
                         </div>
                     </div>
 
                     <div class="pt-3 px-1 flex flex-col flex-grow">
-                        <h3 class="text-sm font-bold text-gray-900 line-clamp-1 group-hover:text-[#830506] transition-colors">
+                        <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 line-clamp-1 group-hover:text-[#830506] dark:group-hover:text-red-400 transition-colors">
                             {{ featured.name }}
                         </h3>
-                        <div class="flex justify-between items-center text-[10px] text-gray-400 mt-1 font-bold uppercase tracking-wider">
+                        <div class="flex justify-between items-center text-[10px] text-gray-500 dark:text-gray-400 mt-1 font-bold uppercase tracking-wider">
                             <span>{{ featured.date_added.strftime('%Y') }}</span>
-                            <span class="flex items-center gap-1"><i class="fas fa-comment text-[8px]"></i> {{ featured.total_comment }}</span>
+                            <span class="flex items-center gap-1"><i class="fas fa-comment text-[8px]" aria-hidden="true"></i> {{ featured.total_comment }}</span>
                         </div>
                     </div>
                 </a>
@@ -235,7 +287,7 @@
             </h2>
         </div>
 
-        <div class="md:hidden w-full border-x border-b border-gray-100 bg-gray-50 p-2 flex items-center justify-center gap-2 shadow-inner">
+        <div class="md:hidden w-full border-x border-b border-gray-100 dark:border-white/10 bg-gray-50 dark:bg-[#111116] p-2 flex items-center justify-center gap-2 shadow-inner">
             {% for nav_label, nav_href in [
                 ('MOVIE', url_for('main.navbar', nav='all_movie')),
                 ('SERIES', url_for('main.navbar', nav='all_series')),
@@ -243,13 +295,13 @@
                 ('TRENDING', url_for('main.trending'))
             ] %}
                 <a href="{{ nav_href }}" 
-                   class="flex-1 text-center text-[10px] font-black bg-white border border-gray-200 text-gray-500 py-2 rounded-lg hover:bg-[#830506] hover:text-white hover:border-[#830506] transition-all shadow-sm uppercase tracking-wide">
+                   class="flex-1 text-center text-[10px] font-black bg-white dark:bg-[#1a1a22] border border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-200 py-2 rounded-lg hover:bg-[#830506] hover:text-white hover:border-[#830506] transition-all shadow-sm uppercase tracking-wide">
                    {{ nav_label }}
                 </a>
             {% endfor %}
         </div>
 
-        <div id="RecentlyAddedbox" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 py-6 bg-white px-3 md:px-6 border-x border-b border-gray-100 rounded-b-2xl shadow-sm">
+        <div id="RecentlyAddedbox" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 py-6 bg-white dark:bg-[#141418] px-3 md:px-6 border-x border-b border-gray-100 dark:border-white/10 rounded-b-2xl shadow-sm">
             {% if featured_social %}
             <a class="group relative flex flex-col rounded-xl overflow-hidden bg-white border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 cursor-pointer"
                href="{{ featured_social.video_url }}" target="_blank" rel="noopener noreferrer" data-social-cta
@@ -489,7 +541,7 @@
 
 <button id="jumpLatestBtn"
         type="button"
-        class="hidden fixed bottom-6 right-5 z-50 h-11 px-4 rounded-full bg-[#830506] text-white text-[11px] font-black uppercase tracking-wider shadow-xl hover:bg-black transition">
+        class="hidden fixed bottom-24 md:bottom-28 right-5 z-50 h-11 px-4 rounded-full bg-[#830506] text-white text-[11px] font-black uppercase tracking-wider shadow-xl hover:bg-black transition cursor-pointer">
     Jump To Latest
 </button>
 
@@ -531,31 +583,6 @@
 
         window.addEventListener('scroll', refreshVisibility, { passive: true });
         refreshVisibility();
-    })();
-</script>
-<script>
-    (() => {
-        const imgs = document.querySelectorAll('#Featured img, #RecentlyAddedbox img, #TrendingCol img');
-        if (!imgs.length) return;
-        imgs.forEach((img) => {
-            const wrap = img.parentElement;
-            if (!wrap) return;
-            wrap.classList.add('bg-gray-200');
-            wrap.classList.add('animate-pulse');
-            img.classList.add('opacity-0', 'transition-opacity', 'duration-500');
-
-            const done = () => {
-                wrap.classList.remove('animate-pulse');
-                img.classList.remove('opacity-0');
-            };
-
-            if (img.complete && img.naturalWidth > 0) {
-                done();
-            } else {
-                img.addEventListener('load', done, { once: true });
-                img.addEventListener('error', done, { once: true });
-            }
-        });
     })();
 </script>
 <script>

@@ -131,18 +131,31 @@
   color: #FF3DCC;
 }
 
-body {
-  background: #ffffff;
-  color: #0f0f0f;
-  font-family: "Poppins", sans-serif;
+:root {
+  color-scheme: light dark;
+  --header-height: 68px;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background: #0f0f0f;
-    color: #ffffff;
-  }
+:root.dark {
+  color-scheme: dark;
 }
+
+:root:not(.dark) {
+  color-scheme: light;
+}
+
+html {
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  font-family: "Poppins", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  padding-bottom: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+
 @layer utilities {
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
@@ -170,76 +183,79 @@ body {
     opacity: 0;
   }
 }
-body {
-  @apply bg-black text-white;
-  font-family: "Poppins", sans-serif;
-  padding-bottom: 0;
-  margin: 0;
-  box-sizing: border-box;
-  padding-top: var(--header-height);
-}
-
-html {
-  padding: 0;
-  margin: 0;
-}
 
 a {
-  color: #E50914;
+  color: inherit;
   text-decoration: none;
 }
-a:hover {
-  color: rgb(246.6428571429, 42.3571428571, 52.5714285714);
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #830506;
+  outline-offset: 2px;
 }
 
 .si {
   font-size: 70%;
 }
 
-#Navbar {
-  font-size: 20px;
-}
-#Navbar #mainNav a {
+.nav-link-item {
   position: relative;
-  color: #830506;
-  font-weight: 600;
-  cursor: pointer;
-  border-radius: 6px;
-  padding: 0.4rem 0.8rem;
-  display: inline-block;
-  overflow: hidden;
-  transition: color 0.4s ease, transform 0.4s ease, box-shadow 0.4s ease;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.5rem;
+  color: #1f2937;
+  transition: color 0.2s ease, background-color 0.2s ease;
 }
-#Navbar #mainNav a:hover {
-  color: #ffffff;
-  transform: scale(1.05);
-  box-shadow: 0 0 12px rgba(139, 0, 255, 0.4);
+
+.dark .nav-link-item {
+  color: #e5e7eb;
+}
+
+.nav-link-item:hover,
+.nav-link-item[aria-current="page"] {
   background-color: #830506;
-}
-#Navbar #mainNav a:hover::before {
-  opacity: 1;
-}
-#Navbar ul button {
-  position: relative;
-  color: #830506;
-  font-weight: 600;
-  margin-top: 5px;
-  cursor: pointer;
-  border-radius: 6px;
-  padding: 0.4rem 0.8rem;
-  display: inline-block;
-  overflow: hidden;
-  transition: all 0.3s ease-in-out;
-}
-#Navbar ul button:hover {
   color: #ffffff;
-  transform: scale(1.05);
+}
+
+.nav-link-item[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: 0.15rem;
+  height: 2px;
+  border-radius: 999px;
+  background-color: #facc15;
+}
+
+.mobile-nav-link {
+  display: block;
+  padding: 0.6rem 0.5rem;
+  border-radius: 0.625rem;
+  background-color: #f9fafb;
+  color: #1f2937;
+  border: 1px solid #e5e7eb;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.dark .mobile-nav-link {
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #f3f4f6;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.mobile-nav-link:hover,
+.mobile-nav-link[aria-current="page"] {
   background-color: #830506;
-  box-shadow: 0 0 12px rgba(139, 0, 255, 0.4);
+  border-color: #830506;
+  color: #ffffff;
 }
-#Navbar ul button:hover::before {
-  opacity: 1;
-}
+
 #Navbar .hiddennav {
   display: block;
 }
@@ -248,45 +264,8 @@ a:hover {
   white-space: nowrap;
 }
 
-#genreMenu #genreNav li {
-  padding: 13px;
-}
-#genreMenu #genreNav li a {
-  color: #830506;
-  border-radius: 5px;
-  transition: all 0.3s ease-in-out;
-}
-#genreMenu #genreNav li a:hover {
-  background: #830506;
-  color: white;
-  transform: scale(1.05);
-}
-
-#MobilegenreMenu #MobilegenreNav li a {
-  color: #830506;
-  border-radius: 5px;
-  transition: all 0.3s ease-in-out;
-}
-#MobilegenreMenu #MobilegenreNav li a:hover {
-  background: #830506;
-  color: white;
-  transform: scale(1.05);
-}
-
-#NavMenu #Navs li a {
-  color: #830506;
-  border-radius: 5px;
-  transition: all 0.3s ease-in-out;
-  padding: 8px;
-}
-#NavMenu #Navs li a:hover {
-  background: #830506;
-  color: white;
-  transform: scale(1.05);
-}
-
 .myanimate {
-  transition: all 0.5s ease-in-out;
+  transition: all 0.3s ease-in-out;
 }
 
 #featurecontain .featureBox {
@@ -560,10 +539,6 @@ a:hover {
   opacity: 1;
   visibility: visible;
   transform: translateY(0);
-}
-
-:root {
-  --header-height: 0px;
 }
 
 .episode-list-img {

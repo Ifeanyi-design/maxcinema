@@ -23,6 +23,19 @@ class ForceHostMiddleware:
         environ['HTTP_HOST'] = self.host
         return self.app(environ, start_response)
 
+def is_holiday_theme_active(today=None):
+    """Return True during the Dec 1 - Jan 3 (WAT) holiday window unless overridden."""
+    mode = (os.getenv("HOLIDAY_THEME_MODE", "auto") or "auto").strip().lower()
+    if mode == "on":
+        return True
+    if mode == "off":
+        return False
+    if today is None:
+        from datetime import datetime, timedelta, timezone
+        today = (datetime.now(timezone.utc) + timedelta(hours=1)).date()
+    return today.month == 12 or (today.month == 1 and today.day <= 3)
+
+
 def create_app(config_class=Config):
     """Application factory for Flask app"""
     
@@ -257,6 +270,10 @@ ad_configuration=ad_configuration,
             "telegram_main_group_url": telegram_main,
             "telegram_notify_group_url": telegram_notify,
         }
+
+    @app.context_processor
+    def inject_holiday_theme():
+        return {"holiday_theme_active": is_holiday_theme_active()}
 
 
     # Register blueprints

@@ -1,9 +1,10 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: 'class',
   content: [
     "./app/templates/**/*.html",       // existing templates
     "./app/admin/templates/**/*.html", // add this for admin templates
-    "./static/js/**/*.js",         // JS files
+    "./app/static/js/**/*.js",         // JS files
   ],
   theme: {
     extend: {

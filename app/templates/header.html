@@ -1,11 +1,40 @@
-<header id="header" 
-        class="fixed top-0 z-50
-               w-full left-0 xl:w-[100%] xl:px-20 xl:max-w-[1800px] xl:left-1/2 xl:-translate-x-1/2 xl:pt-7 bg-white xl:bg-gray-100">
+{% set current_ep = request.endpoint or '' %}
+{% set current_nav = request.view_args.get('nav') if request.view_args else None %}
+{% set nav_genres = ['Action', 'Adventure', 'Anime', 'Animation', 'Crime', 'Comedy', 'Chinese', 'Drama', 'Fantasy', 'Hollywood', 'Horror', 'Mystery', 'Nollywood', 'Old', 'Sci-Fi', 'Indian', 'Korean', 'Reality', 'Wrestling'] %}
 
-    <div class="xl:bg-white flex flex-row justify-between items-center p-3 relative w-full h-full xl:border-b-0 xl:border-t-2 xl:border-x-2 xl:rounded-t-lg xl:rounded-b-[23px] xl:shadow-2xl border-b-2 border-[#830506]">
+<header id="header"
+        class="fixed top-0 left-0 right-0 z-50 w-full bg-white/95 dark:bg-[#0c0c10]/95 backdrop-blur-md border-b-2 border-[#830506] shadow-sm transition-colors duration-200">
+    {% if holiday_theme_active %}
+    <div id="holiday-ribbon"
+         class="relative w-full bg-gradient-to-r from-[#5b0304] via-[#830506] to-[#0f3d2e] text-white text-[11px] font-bold tracking-wide px-4 py-1.5 text-center border-b border-yellow-400/25">
+        <span class="inline-flex items-center justify-center gap-2 pr-6">
+            <span aria-hidden="true">&#10052;</span>
+            <span>Season&rsquo;s Greetings from MaxCinema &mdash; Explore</span>
+            <a href="{{ url_for('main.featured') }}" class="underline decoration-yellow-300 underline-offset-2 text-yellow-200 hover:text-white transition-colors">Holiday Featured Picks</a>
+            <span aria-hidden="true">&#10052;</span>
+        </span>
+        <button id="holiday-ribbon-close"
+                type="button"
+                aria-label="Dismiss holiday banner"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/75 hover:text-white p-1 leading-none cursor-pointer">
+            <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
+        </button>
+    </div>
+    <script>
+        (function() {
+            try {
+                if (sessionStorage.getItem('maxcinema_holiday_dismissed') === '1') {
+                    var el = document.getElementById('holiday-ribbon');
+                    if (el) el.style.display = 'none';
+                }
+            } catch (e) {}
+        })();
+    </script>
+    {% endif %}
 
-        <a href="{{ url_for('main.index') }}" class="flex items-center">
-            <div id="logo" class="left-0">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 xl:px-8 h-16 flex items-center justify-between gap-2 relative">
+        <a href="{{ url_for('main.index') }}" class="flex items-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#830506] rounded-md">
+            <div id="logo">
                 <img src="{{ brand_logo_image }}"
                      alt="MaxCinema"
                      class="responsive-logo"
@@ -13,149 +42,216 @@
             </div>
         </a>
 
-
-
-        <nav id="Navbar" class="hidden md:flex right-4 mr-0 relative flex-wrap z-50 items-center">
-            {% if follow_links and (follow_links.youtube or follow_links.tiktok) %}
-            <div class="hidden 2xl:flex items-center gap-1.5 mr-2 pl-3 border-l border-gray-200">
-                {% if follow_links.youtube %}
-                <a href="{{ follow_links.youtube }}" target="_blank" rel="noopener noreferrer" data-social-cta title="YouTube" class="w-7 h-7 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-sm hover:shadow-md transition hover:-translate-y-0.5">
-                    <i class="fa-brands fa-youtube text-[11px]"></i>
-                </a>
-                {% endif %}
-                {% if follow_links.tiktok %}
-                <a href="{{ follow_links.tiktok }}" target="_blank" rel="noopener noreferrer" data-social-cta title="TikTok" class="w-7 h-7 rounded-full bg-black hover:bg-gray-900 text-white flex items-center justify-center shadow-sm hover:shadow-md transition hover:-translate-y-0.5">
-                    <i class="fa-brands fa-tiktok text-[11px]"></i>
-                </a>
-                {% endif %}
-            </div>
-            {% endif %}
-            <ul id="mainNav" class="flex sm:text-xl sm:gap-0 p-2 md:gap-0 lg:gap-4 justify-end font-medium md:text-[17px] flex-shrink-0 uppercase">
-                <li class="pt-2"><a href="{{ url_for('main.index') }}" class="lg:px-[20%] md:py-[15%] md:px-[5%] sm:text-[80%] lg:text-[100%] rounded-md mb-0 hover:text-[#830506]">Homes</a></li>
-                <li class="pt-2"><a href="{{ url_for('main.navbar', nav='all_movie') }}" class="lg:px-[20%] md:px-[5%] md:py-[15%] sm:text-[80%] lg:text-[100%] rounded-md hover:text-[#830506]">Movies</a></li>
-                <li class="pt-2"><a href="{{ url_for('main.navbar', nav='all_series') }}" class="lg:px-[20%] md:px-[5%] md:py-[15%] sm:text-[80%] lg:text-[100%] rounded-md hover:text-[#830506]">Series</a></li>
-                <li class="pt-2"><a href="{{ url_for('main.trailer') }}" class="lg:px-[20%] md:px-[5%] md:py-[15%] sm:text-[80%] lg:text-[100%] rounded-md hover:text-[#830506]">Trailers</a></li>
-                <li class="pt-2"><a href="{{ url_for('main.navbar', nav='request') }}" class="lg:px-[20%] md:px-[5%] md:py-[15%] sm:text-[80%] lg:text-[100%] rounded-md hover:text-[#830506]">Request</a></li>
-                <li class="pt-2"><a href="{{ url_for('main.trending') }}" class="lg:px-[20%] md:py-[15%] md:px-[5%] sm:text-[80%] lg:text-[100%] rounded-md hover:text-[#830506]">Trending</a></li>
-
-                <li class="-mr-3">
-                    <button id="gerneBtn" class="myanimate focus:outline-none rounded-md hover:bg-[#8B00FF] uppercase text-black md:py-[15%] lg:px-[20%] md:px-[5%] sm:text-[80%] lg:text-[100%] hover:text-white"
-                    aria-haspopup="true" aria-expanded="false" aria-controls="genreMenu">Genres 
-                    <i class="fa-solid fa-chevron-down"></i>
-                    </button>
+        <nav id="Navbar" aria-label="Primary" class="hidden lg:flex items-center gap-1 relative z-50">
+            <ul id="mainNav" class="flex items-center gap-0.5 xl:gap-1 font-bold text-xs xl:text-[13px] tracking-wide uppercase">
+                <li>
+                    <a href="{{ url_for('main.index') }}"
+                       {% if current_ep == 'main.index' %}aria-current="page"{% endif %}
+                       class="nav-link-item">Home</a>
                 </li>
+                <li>
+                    <a href="{{ url_for('main.navbar', nav='all_movie') }}"
+                       {% if current_ep == 'main.navbar' and current_nav == 'all_movie' %}aria-current="page"{% endif %}
+                       class="nav-link-item">Movies</a>
+                </li>
+                <li>
+                    <a href="{{ url_for('main.navbar', nav='all_series') }}"
+                       {% if current_ep == 'main.navbar' and current_nav == 'all_series' %}aria-current="page"{% endif %}
+                       class="nav-link-item">Series</a>
+                </li>
+                <li>
+                    <a href="{{ url_for('main.trailer') }}"
+                       {% if current_ep in ('main.trailer', 'main.watch_trailer') %}aria-current="page"{% endif %}
+                       class="nav-link-item">Trailers</a>
+                </li>
+                <li>
+                    <a href="{{ url_for('main.social_page') }}"
+                       {% if current_ep == 'main.social_page' %}aria-current="page"{% endif %}
+                       class="nav-link-item">SocialClips</a>
+                </li>
+                <li>
+                    <a href="{{ url_for('sports.index') }}"
+                       {% if current_ep.startswith('sports.') %}aria-current="page"{% endif %}
+                       class="nav-link-item">Sports</a>
+                </li>
+                <li>
+                    <a href="{{ url_for('main.trending') }}"
+                       {% if current_ep == 'main.trending' %}aria-current="page"{% endif %}
+                       class="nav-link-item">Trending</a>
+                </li>
+                <li>
+                    <a href="{{ url_for('main.navbar', nav='request') }}"
+                       {% if current_ep == 'main.navbar' and current_nav == 'request' %}aria-current="page"{% endif %}
+                       class="nav-link-item">Request</a>
+                </li>
+                <li class="relative" id="genreDropdownWrapper">
+                    <button id="gerneBtn"
+                            type="button"
+                            class="nav-link-item inline-flex items-center gap-1.5 uppercase cursor-pointer"
+                            aria-haspopup="true"
+                            aria-expanded="false"
+                            aria-controls="genreMenu">
+                        <span>Genres</span>
+                        <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200" aria-hidden="true"></i>
+                    </button>
 
-                <li id="SearchBtn" class="flex items-center justify-center p-0 m-0 md:ml-4 search cursor-pointer">
-                    <i class="fa-solid fa-magnifying-glass text-[#830506]"></i>
+                    <div id="genreMenu"
+                         class="pointer-events-none hidden absolute top-full right-0 mt-2 w-[26rem] max-w-[90vw] max-h-[65vh] overflow-y-auto p-3 rounded-xl shadow-2xl border border-gray-200 dark:border-white/15 bg-white dark:bg-[#141418] z-50">
+                        <ul id="genreNav" class="grid grid-cols-3 gap-1.5 text-center text-xs font-bold">
+                            {% for g in nav_genres %}
+                            <li>
+                                <a href="{{ url_for('main.genre', contain='all', genre_type=g) }}"
+                                   class="block px-2.5 py-2 rounded-lg text-gray-800 dark:text-gray-200 hover:bg-[#830506] hover:text-white transition-colors">
+                                    {{ g }}
+                                </a>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
                 </li>
             </ul>
-
-            <form action="{{ url_for('main.search_result') }}" id="desktopSearch" class="absolute hidden flex-row bg-white top-full right-0 mt-4 md:w-[40vw] p-3 rounded-md border border-gray-300 shadow-lg ">
-                <input id="SearchInput" name="search" type="text"
-                placeholder="Search Movies..."
-                class="w-full p-3 focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-400 text-black" 
-                method="GET"
-                onkeyup="fetchSuggestions('SearchInput', 'desktopSuggestions')"><button class="flex items-center justify-center px-2 bg-[#830506] rounded-e-md">
-                    <i class="fa-solid fa-magnifying-glass text-white"></i>
-                </button>
-
-                <div id="desktopSuggestions" class="absolute left-0 top-full w-full bg-white border border-gray-200 shadow-xl rounded-b-md z-50 hidden max-h-[60vh] overflow-y-auto">
-                </div>
-            </form>
-
-
-            <div id="genreMenu" class="pointer-events-none bg-white hidden absolute top-full right-0 mr-0 max-h-[65vh] md:w-[50vw] lg:w-[40vw] p-2 mt-6 rounded-lg shadow-xl border-2">
-                <ul id="genreNav" class="grid grid-cols-3 items-center text-center rounded-lg w-full">
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Action') }}" class="px-3 py-2 text-[#830506]">Action</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Adventure') }}" class="px-3 py-2">Adventure</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Anime') }}" class="px-3 py-2">Anime</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Animation') }}" class="px-3 py-2">Animation</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Crime') }}" class="px-3 py-2">Crime</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Comedy') }}" class="px-3 py-2">Comedy</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Chinese') }}" class="px-3 py-2">Chinese</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Drama') }}" class="px-3 py-2">Drama</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Fantasy') }}" class="px-3 py-2">Fantasy</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Hollywood') }}" class="px-3 py-2">Hollywood</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Horror') }}" class="px-3 py-2">Horror</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Mystery') }}" class="px-3 py-2">Mystery</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Nollywood') }}" class="px-3 py-2">Nollywood</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Old') }}" class="px-3 py-2">Old</a></li>
-                    <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Sci-Fi') }}" class="px-3 py-2">Sci-Fi</a></li>
-                    <li><a href="{{ url_for('main.genre', contain='all', genre_type='Indian') }}" class="px-3 py-2">Indian</a></li>
-                    <li><a href="{{ url_for('main.genre', contain='all', genre_type='Korean') }}" class="px-3 py-2">Korean</a></li>
-                    <li><a href="{{ url_for('main.genre', contain='all', genre_type='Reality') }}" class="px-3 py-2">Reality</a></li>
-                    <li><a href="{{ url_for('main.genre', contain='all', genre_type='Wrestling') }}" class="px-3 py-2">Wrestling</a></li>
-                </ul>
-            </div>
         </nav>
 
-        <div id="MobileSearchBtn" class="flex md:hidden items-center justify-center p-0 m-0 search absolute right-[70px] cursor-pointer">
-            <i class="fa-solid fa-magnifying-glass text-[#830506] font-extrabold"></i>
-        </div>
-        <div id="Mobile-nav-btn" class="menu-btn z-50 md:hidden cursor-pointer">
-            <span class="menu-btn-burger"></span>
-        </div>
-
-        <div id="NavMenu" class="bg-white z-50 nav md:hidden absolute top-full right-8 mr-0 mt-3 max-h-[60vh] w-[50vw] p-2 rounded-lg shadow-xl border-2 overflow-hidden">
-            <ul id="Navs" class="grid grid-cols-2 menu-nav items-center text-center rounded-lg w-full gap-y-10 py-4 text-sm font-semibold">
-                <li><a href="{{ url_for('main.index') }}">HOME</a></li>
-                <li><a href="{{ url_for('main.navbar', nav='all_movie') }}">MOVIES</a></li>
-                <li><a href="{{ url_for('main.navbar', nav='all_series') }}">SERIES</a></li>
-                <li><a href="{{ url_for('main.trailer') }}">TRAILERS</a></li>
-                <li><a href="{{ url_for('main.navbar', nav='request') }}">REQUEST</a></li>
-                <li><a href="{{ url_for('main.trending') }}">TRENDING</a></li>
-            </ul>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {% if follow_links and (follow_links.youtube or follow_links.tiktok) %}
-            <div class="mt-2 pt-3 border-t border-gray-100 flex items-center justify-center gap-2">
-                <span class="text-[9px] font-black uppercase tracking-widest text-gray-400">Follow</span>
+            <div class="hidden 2xl:flex items-center gap-1.5 pr-2 mr-1 border-r border-gray-200 dark:border-white/15">
                 {% if follow_links.youtube %}
-                <a href="{{ follow_links.youtube }}" target="_blank" rel="noopener noreferrer" data-social-cta class="w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center shadow-sm"><i class="fa-brands fa-youtube text-xs"></i></a>
+                <a href="{{ follow_links.youtube }}" target="_blank" rel="noopener noreferrer" data-social-cta aria-label="MaxCinema on YouTube" title="YouTube"
+                   class="w-7 h-7 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-sm transition hover:-translate-y-0.5">
+                    <i class="fa-brands fa-youtube text-[11px]" aria-hidden="true"></i>
+                </a>
                 {% endif %}
                 {% if follow_links.tiktok %}
-                <a href="{{ follow_links.tiktok }}" target="_blank" rel="noopener noreferrer" data-social-cta class="w-7 h-7 rounded-full bg-black text-white flex items-center justify-center shadow-sm"><i class="fa-brands fa-tiktok text-xs"></i></a>
+                <a href="{{ follow_links.tiktok }}" target="_blank" rel="noopener noreferrer" data-social-cta aria-label="MaxCinema on TikTok" title="TikTok"
+                   class="w-7 h-7 rounded-full bg-black dark:bg-white/15 hover:bg-gray-800 text-white flex items-center justify-center shadow-sm transition hover:-translate-y-0.5">
+                    <i class="fa-brands fa-tiktok text-[11px]" aria-hidden="true"></i>
+                </a>
                 {% endif %}
             </div>
             {% endif %}
+
+            <button id="themeToggleBtn"
+                    type="button"
+                    data-theme-toggle
+                    aria-label="Toggle dark mode"
+                    title="Switch light / dark mode"
+                    class="w-9 h-9 rounded-full border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/10 text-gray-800 dark:text-yellow-300 hover:border-[#830506] hover:text-[#830506] dark:hover:text-yellow-200 flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-moon text-sm dark:hidden" aria-hidden="true"></i>
+                <i class="fa-solid fa-sun text-sm hidden dark:inline-block" aria-hidden="true"></i>
+                <span class="sr-only" data-theme-toggle-label>Toggle color theme</span>
+            </button>
+
+            <button id="SearchBtn"
+                    type="button"
+                    aria-label="Open search"
+                    aria-expanded="false"
+                    aria-controls="desktopSearch"
+                    class="hidden lg:flex w-9 h-9 rounded-full border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/10 text-[#830506] dark:text-red-400 hover:bg-[#830506] hover:text-white hover:border-[#830506] items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-magnifying-glass text-sm" aria-hidden="true"></i>
+            </button>
+
+            <button id="MobileSearchBtn"
+                    type="button"
+                    aria-label="Open search"
+                    aria-expanded="false"
+                    aria-controls="MobileSearch"
+                    class="flex lg:hidden w-9 h-9 rounded-full border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/10 text-[#830506] dark:text-red-400 items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-magnifying-glass text-sm" aria-hidden="true"></i>
+            </button>
+
+            <button id="Mobile-nav-btn"
+                    type="button"
+                    aria-label="Toggle navigation menu"
+                    aria-expanded="false"
+                    aria-controls="NavMenu"
+                    class="menu-btn-modern flex lg:hidden w-9 h-9 rounded-full border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/10 text-gray-800 dark:text-white items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-bars text-sm" data-menu-open-icon aria-hidden="true"></i>
+                <i class="fa-solid fa-xmark text-base hidden" data-menu-close-icon aria-hidden="true"></i>
+            </button>
         </div>
 
-        <div id="MobilegenreMenu" class="py-3 md:hidden bg-white flex flex-col absolute top-full w-screen right-0 mr-0 max-h-[60vh] p-2 shadow-xl border-2">
-            <ul id="MobilegenreNav" class="flex flex-row overflow-x-auto scrollbar-hide items-center text-center rounded-lg w-full font-semibold uppercase snap-x snap-mandatory scroll-smooth">
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Action') }}" class="px-3 py-2 whitespace-nowrap">Action</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Adventure') }}" class="px-3 py-2 whitespace-nowrap">Adventure</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Anime') }}" class="px-3 py-2 whitespace-nowrap">Anime</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Animation') }}" class="px-3 py-2 whitespace-nowrap">Animation</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Crime') }}" class="px-3 py-2 whitespace-nowrap">Crime</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Comedy') }}" class="px-3 py-2 whitespace-nowrap">Comedy</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Chinese') }}" class="px-3 py-2 whitespace-nowrap">Chinese</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Drama') }}" class="px-3 py-2 whitespace-nowrap">Drama</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Fantasy') }}" class="px-3 py-2 whitespace-nowrap">Fantasy</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Hollywood') }}" class="px-3 py-2 whitespace-nowrap">Hollywood</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Horror') }}" class="px-3 py-2 whitespace-nowrap">Horror</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Mystery') }}" class="px-3 py-2 whitespace-nowrap">Mystery</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Nollywood') }}" class="px-3 py-2 whitespace-nowrap">Nollywood</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Old') }}" class="px-3 py-2 whitespace-nowrap">Old</a></li>
-                <li ><a href="{{ url_for('main.genre', contain='all', genre_type='Sci-Fi') }}" class="px-3 py-2 whitespace-nowrap">Sci-Fi</a></li>
-                <li><a href="{{ url_for('main.genre', contain='all', genre_type='Indian') }}" class="px-3 py-2 whitespace-nowrap">Indian</a></li>
-                <li><a href="{{ url_for('main.genre', contain='all', genre_type='Korean') }}" class="px-3 py-2 whitespace-nowrap">Korean</a></li>
-                <li><a href="{{ url_for('main.genre', contain='all', genre_type='Reality') }}" class="px-3 py-2 whitespace-nowrap">Reality</a></li>
-                <li><a href="{{ url_for('main.genre', contain='all', genre_type='Wrestling') }}" class="px-3 py-2 whitespace-nowrap">Wrestling</a></li>
-            </ul>
-            <div id="scrollHint" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 animate-pulse pointer-events-none">
-                <i class="fa-solid fa-angles-right"></i>
-            </div>
-                                    <form action="{{ url_for('main.search_result') }}" id="MobileSearch" class="absolute md:hidden hidden flex-row bg-white top-full right-0 w-screen p-0 border border-gray-300 shadow-lg ">
-                <input id="MobileSearchInput" name="search" type="text"
-                placeholder="Search Movies..."
-                class="w-full p-3 focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-400 text-black"
-                onkeyup="fetchSuggestions('MobileSearchInput', 'mobileSuggestions')"> <button class="flex items-center justify-center px-3 bg-[#830506]">
-                    <i class="fa-solid fa-magnifying-glass text-white"></i>
+        <form action="{{ url_for('main.search_result') }}" method="GET" id="desktopSearch"
+              class="hidden absolute top-full right-3 sm:right-5 xl:right-8 mt-2 w-[26rem] max-w-[92vw] p-2.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-[#141418] shadow-2xl z-50">
+            <div class="flex w-full relative">
+                <input id="SearchInput"
+                       name="search"
+                       type="search"
+                       autocomplete="off"
+                       placeholder="Search movies, series, anime..."
+                       class="w-full px-3.5 py-2.5 text-sm rounded-l-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-[#0c0c10] text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#830506]"
+                       onkeyup="fetchSuggestions('SearchInput', 'desktopSuggestions')">
+                <button type="submit" aria-label="Submit search"
+                        class="flex items-center justify-center px-4 bg-[#830506] hover:bg-red-800 text-white rounded-r-lg transition cursor-pointer">
+                    <i class="fa-solid fa-magnifying-glass text-sm" aria-hidden="true"></i>
                 </button>
-
-                <div id="mobileSuggestions" class="absolute left-0 top-full w-full bg-white border-t border-gray-200 shadow-xl z-50 hidden max-h-[60vh] overflow-y-auto">
+                <div id="desktopSuggestions"
+                     class="absolute left-0 top-full mt-1 w-full bg-white dark:bg-[#141418] border border-gray-200 dark:border-white/15 shadow-2xl rounded-xl z-50 hidden max-h-[60vh] overflow-y-auto">
                 </div>
-            </form>
+            </div>
+        </form>
+    </div>
 
+    <div id="MobileSearch"
+         class="hidden lg:hidden w-full px-3 pb-3 pt-1 bg-white dark:bg-[#0c0c10] border-t border-gray-100 dark:border-white/10">
+        <form action="{{ url_for('main.search_result') }}" method="GET" class="flex w-full relative">
+            <input id="MobileSearchInput"
+                   name="search"
+                   type="search"
+                   autocomplete="off"
+                   placeholder="Search movies, series, anime..."
+                   class="w-full px-3.5 py-2.5 text-sm rounded-l-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-[#141418] text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#830506]"
+                   onkeyup="fetchSuggestions('MobileSearchInput', 'mobileSuggestions')">
+            <button type="submit" aria-label="Submit search"
+                    class="flex items-center justify-center px-4 bg-[#830506] text-white rounded-r-lg">
+                <i class="fa-solid fa-magnifying-glass text-sm" aria-hidden="true"></i>
+            </button>
+            <div id="mobileSuggestions"
+                 class="absolute left-0 top-full mt-1 w-full bg-white dark:bg-[#141418] border border-gray-200 dark:border-white/15 shadow-2xl rounded-xl z-50 hidden max-h-[60vh] overflow-y-auto">
+            </div>
+        </form>
+    </div>
 
+    <div id="NavMenu"
+         class="hidden lg:hidden w-full bg-white dark:bg-[#121216] border-t border-gray-100 dark:border-white/10 shadow-xl px-4 py-4">
+        <ul id="Navs" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs font-bold uppercase tracking-wide">
+            <li><a href="{{ url_for('main.index') }}" {% if current_ep == 'main.index' %}aria-current="page"{% endif %} class="mobile-nav-link">Home</a></li>
+            <li><a href="{{ url_for('main.navbar', nav='all_movie') }}" {% if current_ep == 'main.navbar' and current_nav == 'all_movie' %}aria-current="page"{% endif %} class="mobile-nav-link">Movies</a></li>
+            <li><a href="{{ url_for('main.navbar', nav='all_series') }}" {% if current_ep == 'main.navbar' and current_nav == 'all_series' %}aria-current="page"{% endif %} class="mobile-nav-link">Series</a></li>
+            <li><a href="{{ url_for('main.trailer') }}" {% if current_ep in ('main.trailer', 'main.watch_trailer') %}aria-current="page"{% endif %} class="mobile-nav-link">Trailers</a></li>
+            <li><a href="{{ url_for('main.social_page') }}" {% if current_ep == 'main.social_page' %}aria-current="page"{% endif %} class="mobile-nav-link">SocialClips</a></li>
+            <li><a href="{{ url_for('sports.index') }}" {% if current_ep.startswith('sports.') %}aria-current="page"{% endif %} class="mobile-nav-link">Sports</a></li>
+            <li><a href="{{ url_for('main.trending') }}" {% if current_ep == 'main.trending' %}aria-current="page"{% endif %} class="mobile-nav-link">Trending</a></li>
+            <li><a href="{{ url_for('main.navbar', nav='request') }}" {% if current_ep == 'main.navbar' and current_nav == 'request' %}aria-current="page"{% endif %} class="mobile-nav-link">Request</a></li>
+        </ul>
+        {% if follow_links and (follow_links.youtube or follow_links.tiktok) %}
+        <div class="mt-3 pt-3 border-t border-gray-100 dark:border-white/10 flex items-center justify-center gap-3">
+            <span class="text-[10px] font-black uppercase tracking-widest text-gray-400">Follow</span>
+            {% if follow_links.youtube %}
+            <a href="{{ follow_links.youtube }}" target="_blank" rel="noopener noreferrer" data-social-cta aria-label="YouTube" class="w-8 h-8 rounded-full bg-red-600 text-white flex items-center justify-center shadow-sm"><i class="fa-brands fa-youtube text-xs" aria-hidden="true"></i></a>
+            {% endif %}
+            {% if follow_links.tiktok %}
+            <a href="{{ follow_links.tiktok }}" target="_blank" rel="noopener noreferrer" data-social-cta aria-label="TikTok" class="w-8 h-8 rounded-full bg-black dark:bg-white/15 text-white flex items-center justify-center shadow-sm"><i class="fa-brands fa-tiktok text-xs" aria-hidden="true"></i></a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div id="MobilegenreMenu"
+         class="lg:hidden relative w-full bg-gray-50/95 dark:bg-[#111116]/95 border-t border-gray-200/80 dark:border-white/10 px-2 py-1.5">
+        <ul id="MobilegenreNav"
+            class="flex flex-row overflow-x-auto scrollbar-hide items-center gap-1.5 pr-8 text-[11px] font-bold uppercase snap-x snap-mandatory scroll-smooth">
+            {% for g in nav_genres %}
+            <li class="shrink-0 snap-start">
+                <a href="{{ url_for('main.genre', contain='all', genre_type=g) }}"
+                   class="inline-block px-2.5 py-1 rounded-full bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-800 dark:text-gray-200 hover:bg-[#830506] hover:text-white hover:border-[#830506] transition-colors whitespace-nowrap">
+                    {{ g }}
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        <div id="scrollHint" aria-hidden="true"
+             class="pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-gray-50 dark:from-[#111116] to-transparent flex items-center justify-end pr-2 text-gray-400">
+            <i class="fa-solid fa-angles-right text-[10px]"></i>
         </div>
     </div>
 </header>

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% from 'macros/ui.html' import media_card %}
 
 {% block content %}
-<section id="Merger" class="flex flex-col lg:flex-row gap-8 mx-auto px-0 md:px-4 lg:w-[95%] xl:w-[90%] my-4 md:my-8 mt-10 md:mt-14">
+<section id="Merger" class="flex flex-col lg:flex-row gap-8 mx-auto px-0 md:px-4 lg:w-[95%] xl:w-[90%] my-4 md:my-8">
     
     <section id="MoviesSection" class="flex flex-col lg:w-3/4 mx-auto w-full">
         
@@ -9,12 +10,12 @@
             <h1 class="font-black text-white text-lg md:text-2xl flex items-center gap-2 italic uppercase tracking-tighter z-10">
                 <i class="fa-solid fa-film text-yellow-400"></i> Movies
             </h1>
-            <button id="mobileFilterBtn" class="md:hidden bg-white/20 text-white text-[10px] font-bold px-3 py-1.5 rounded-full flex items-center gap-2 border border-white/20">
+            <button id="mobileFilterBtn" type="button" class="md:hidden bg-white/20 text-white text-[10px] font-bold px-3 py-1.5 rounded-full flex items-center gap-2 border border-white/20">
                 <span>Genres</span> <i id="filterArrow" class="fa-solid fa-chevron-down transition-transform"></i>
             </button>
         </div>
 
-        <div id="genreContainer" class="hidden md:block bg-white border-x border-gray-100 px-4 py-4 shadow-inner transition-all duration-300 ease-in-out">
+        <div id="genreContainer" class="hidden md:block bg-white dark:bg-[#141418] border-x border-gray-100 dark:border-white/10 px-4 py-4 shadow-inner transition-all duration-300 ease-in-out">
             <div class="flex flex-wrap gap-2 justify-center md:justify-start">
                 <a href="{{ url_for('main.navbar', nav='all_movie') }}" 
                    class="px-4 py-1.5 bg-[#830506] text-white rounded-md font-bold text-[10px] uppercase shadow-sm">
@@ -23,7 +24,7 @@
                 
                 {% for genre in ['Action', 'Adventure', 'Anime', 'Animation', 'Crime', 'Comedy', 'Chinese', 'Drama', 'Fantasy', 'Hollywood', 'Horror', 'Mystery', 'Nollywood', 'Old', 'Sci-Fi', 'Indian', 'Korean'] %}
                 <a href="{{ url_for('main.genre', contain='movie', genre_type=genre) }}" 
-                   class="px-3 py-1.5 bg-gray-50 border border-gray-200 text-gray-600 rounded-md font-bold text-[10px] uppercase hover:bg-[#830506] hover:text-white hover:border-[#830506] transition-colors">
+                   class="px-3 py-1.5 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/15 text-gray-600 dark:text-gray-200 rounded-md font-bold text-[10px] uppercase hover:bg-[#830506] hover:text-white hover:border-[#830506] transition-colors">
                     {{ genre }}
                 </a>
                 {% endfor %}
@@ -31,7 +32,7 @@
         </div>
 
         <div class="mx-2 md:mx-0 mt-2 md:mt-0">
-            <a href="https://t.me/MaxCinemaOfficial" class="md:hidden flex items-center justify-between bg-[#0088cc] text-white p-3 rounded-lg shadow-sm mb-4">
+            <a href="{{ telegram_main_group_url }}" class="md:hidden flex items-center justify-between bg-[#0088cc] text-white p-3 rounded-lg shadow-sm mb-4">
                 <div class="flex items-center gap-3">
                     <i class="fa-brands fa-telegram-plane text-xl"></i>
                     <span class="text-xs font-bold uppercase">Join Telegram Channel</span>
@@ -39,47 +40,23 @@
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </a>
 
-            <div class="hidden md:flex flex-row items-center justify-between p-4 rounded-b-lg shadow-sm border-x border-b border-gray-100 bg-white mb-6">
+            <div class="hidden md:flex flex-row items-center justify-between p-4 rounded-b-lg shadow-sm border-x border-b border-gray-100 dark:border-white/10 bg-white dark:bg-[#141418] mb-6">
                 <div class="flex items-center gap-4">
                     <div class="bg-[#0088cc]/10 p-2 rounded-full text-[#0088cc]">
                         <i class="fa-brands fa-telegram-plane text-2xl"></i>
                     </div>
                     <div>
-                        <p class="text-gray-900 font-bold text-sm">MaxCinema Telegram</p>
-                        <p class="text-gray-500 text-xs">Get updates & requests instantly</p>
+                        <p class="text-gray-900 dark:text-gray-100 font-bold text-sm">MaxCinema Telegram</p>
+                        <p class="text-gray-500 dark:text-gray-400 text-xs">Get updates &amp; requests instantly</p>
                     </div>
                 </div>
-                <a href="https://t.me/MaxCinemaOfficial" class="bg-[#0088cc] text-white font-bold px-6 py-2 rounded-full text-xs uppercase hover:bg-[#0077b5]">Join</a>
+                <a href="{{ telegram_main_group_url }}" class="bg-[#0088cc] text-white font-bold px-6 py-2 rounded-full text-xs uppercase hover:bg-[#0077b5]">Join</a>
             </div>
         </div>
 
         <div id="RecentlyAddedbox" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-6 px-2 md:px-0 mb-8">
             {% for movie in videos.items %}
-                <a class="group download-ad-trigger relative flex flex-col bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden cursor-pointer"
-                     href="{{ video_url(movie) }}">
-                    
-                    <div class="absolute top-2 left-2 z-40 bg-white/90 backdrop-blur-sm px-1.5 py-0.5 rounded flex items-center gap-1 shadow-sm border border-gray-200">
-                        <i class="fas fa-star text-yellow-500 text-[9px]"></i>
-                        <span class="text-[9px] font-black text-gray-900">{{ movie.rating | round(1) }}</span>
-                    </div>
-
-                    <div class="relative w-full aspect-[2/3] bg-gray-100">
-                        <img src="{{ movie.image }}" alt="{{ movie.name }}" class="w-full h-full object-cover" loading="lazy" decoding="async">
-                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-300">
-                            <i class="fa-solid fa-circle-play text-white text-4xl drop-shadow-lg"></i>
-                        </div>
-                    </div>
-
-                    <div class="p-2 flex flex-col flex-grow">
-                        <h3 class="text-xs font-bold text-gray-900 line-clamp-1 mb-1 group-hover:text-[#830506] transition-colors">
-                            {{ movie.name }}
-                        </h3>
-                        <div class="flex justify-between items-center text-[9px] font-bold text-gray-400 uppercase mt-auto">
-                            <span>{{ movie.date_added.strftime('%Y') }}</span>
-                            <span class="bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{{ movie.type }}</span>
-                        </div>
-                    </div>
-                </a>
+                {{ media_card(movie, href=video_url(movie), eager=loop.first, show_year=False, show_comments=False) }}
             {% endfor %}
         </div>
 
