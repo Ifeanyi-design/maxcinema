@@ -4,7 +4,7 @@
             
             {% if ad_slot_enabled(sidebar_trending_slot, 'sidebar', sidebar_trending_is_duplicate) %}
             <div class="w-full flex flex-col gap-4">
-                <div class="rounded-xl overflow-hidden shadow-sm border border-gray-100">
+                <div class="rounded-xl overflow-hidden shadow-sm border border-gray-100 dark:border-white/10">
                     {% with sidebar_ad_slot=sidebar_trending_slot, sidebar_ad_duplicate=sidebar_trending_is_duplicate %}
                         {% include 'ads/sidebar.html' %}
                     {% endwith %}
@@ -19,7 +19,7 @@
             ] %}
 
             {% for cat in categories %}
-                <section id="{{ cat.id }}" class="flex flex-col w-full bg-white dark:bg-[#141418] rounded-xl shadow-sm border border-gray-100 dark:border-white/10 overflow-hidden">
+                <section id="{{ cat.id }}" class="mc-snow-card flex flex-col w-full bg-white dark:bg-[#141418] rounded-xl shadow-sm border border-gray-100 dark:border-white/10 overflow-hidden">
                     <div class="w-full bg-[#830506] flex items-center justify-between px-4 py-3">
                         <h2 class="font-black text-white text-xs uppercase flex items-center gap-2 tracking-wide">
                             <i class="fa-solid {{ cat.icon }}" aria-hidden="true"></i> {{ cat.title }}

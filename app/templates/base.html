@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="md:scroll-smooth overflow-x-hidden">
+<html lang="en" class="md:scroll-smooth overflow-x-hidden{% if holiday_theme_active %} holiday-active{% endif %}">
 <head>
     {% set page_title = seo.title if seo else 'MaxCinema - Movies, Series & Anime' %}
     {% set page_description = seo.description if seo else 'Discover movies, TV series, anime, and trailers on MaxCinema.' %}
@@ -62,12 +62,12 @@
 
     <title>{% if seo %}{{ page_title }}{% else %}{% block title %}MaxCinema - Movies, Series & Anime{% endblock %}{% endif %}</title>
     <link rel="canonical" href="{{ page_canonical }}">
+    {# Load Font Awesome BEFORE style.css so Tailwind utilities (.hidden, dark:hidden) always win #}
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="icon" sizes="192x192" type="image/png" href="https://res.cloudinary.com/da4thsw5a/image/upload/v1768031437/android-chrome-192x192_juadt7.png">
     <link rel="shortcut icon" sizes="192x192" type="image/png" href="https://res.cloudinary.com/da4thsw5a/image/upload/v1768031437/android-chrome-192x192_juadt7.png">
     <link rel="apple-touch-icon" sizes="180x180" href="https://res.cloudinary.com/da4thsw5a/image/upload/v1768031437/android-chrome-192x192_juadt7.png">
-
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
     {% block style %}
     
@@ -79,6 +79,9 @@
        data-smartlink-mode="{{ smartlink_mode }}"
        data-country="{{ country or 'XX' }}"
        class="relative overflow-x-hidden bg-gray-100 dark:bg-[#08080b] text-gray-900 dark:text-gray-100 scroll-mt-20 xl:pb-7 transition-colors duration-200">
+    {% if holiday_theme_active %}
+    <canvas id="holidaySnowCanvas" aria-hidden="true" class="fixed inset-0 pointer-events-none z-[45] w-full h-full"></canvas>
+    {% endif %}
     <!-- ═══════════════════════════════════════════════════════════
          HIIT CAMPAIGN — GLOBAL CONFIG (change date here only)
          ═══════════════════════════════════════════════════════════ -->

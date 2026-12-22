@@ -6,19 +6,29 @@
         class="fixed top-0 left-0 right-0 z-50 w-full bg-white/95 dark:bg-[#0c0c10]/95 backdrop-blur-md border-b-2 border-[#830506] shadow-sm transition-colors duration-200">
     {% if holiday_theme_active %}
     <div id="holiday-ribbon"
-         class="relative w-full bg-gradient-to-r from-[#5b0304] via-[#830506] to-[#0f3d2e] text-white text-[11px] font-bold tracking-wide px-4 py-1.5 text-center border-b border-yellow-400/25">
-        <span class="inline-flex items-center justify-center gap-2 pr-6">
+         class="relative w-full bg-gradient-to-r from-[#5b0304] via-[#830506] to-[#0f3d2e] text-white text-[11px] font-bold tracking-wide px-4 py-1 text-center border-b border-yellow-400/25">
+        <span class="inline-flex items-center justify-center gap-2 pr-14 sm:pr-20">
             <span aria-hidden="true">&#10052;</span>
-            <span>Season&rsquo;s Greetings from MaxCinema &mdash; Explore</span>
-            <a href="{{ url_for('main.featured') }}" class="underline decoration-yellow-300 underline-offset-2 text-yellow-200 hover:text-white transition-colors">Holiday Featured Picks</a>
+            <span>Season&rsquo;s Greetings &mdash;</span>
+            <a href="{{ url_for('main.featured') }}" class="underline decoration-yellow-300 underline-offset-2 text-yellow-200 hover:text-white transition-colors">Holiday Picks</a>
             <span aria-hidden="true">&#10052;</span>
         </span>
-        <button id="holiday-ribbon-close"
-                type="button"
-                aria-label="Dismiss holiday banner"
-                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/75 hover:text-white p-1 leading-none cursor-pointer">
-            <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
-        </button>
+        <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+            <button id="holiday-snow-toggle"
+                    type="button"
+                    aria-pressed="true"
+                    aria-label="Toggle snowfall effect"
+                    title="Toggle snowfall"
+                    class="rounded-full bg-white/15 hover:bg-white/25 px-2 py-0.5 text-[10px] font-bold text-white leading-none cursor-pointer transition">
+                <span aria-hidden="true">&#10052;</span> <span data-snow-label>Snow</span>
+            </button>
+            <button id="holiday-ribbon-close"
+                    type="button"
+                    aria-label="Dismiss holiday banner"
+                    class="text-white/75 hover:text-white p-1 leading-none cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
     </div>
     <script>
         (function() {
@@ -34,7 +44,30 @@
 
     <div class="max-w-[1600px] mx-auto px-3 sm:px-5 xl:px-8 h-16 flex items-center justify-between gap-2 relative">
         <a href="{{ url_for('main.index') }}" class="flex items-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#830506] rounded-md">
-            <div id="logo">
+            <div id="logo" class="relative inline-flex items-center">
+                {% if holiday_theme_active %}
+                <svg class="holiday-logo-hat" viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="mcSantaRed" x1="8" y1="6" x2="50" y2="38" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#ef233c"/>
+                            <stop offset="55%" stop-color="#b90814"/>
+                            <stop offset="100%" stop-color="#7f040b"/>
+                        </linearGradient>
+                        <linearGradient id="mcSantaFur" x1="0" y1="30" x2="0" y2="44" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#ffffff"/>
+                            <stop offset="100%" stop-color="#dbeafe"/>
+                        </linearGradient>
+                    </defs>
+                    {# Main velvet hat cone curving right #}
+                    <path d="M12 34 C14 14, 30 3, 47 10 C53 12.5, 56 17, 54 22 C49 20, 44 19, 39 22 C35 25, 36 30, 38 35 Z" fill="url(#mcSantaRed)"/>
+                    {# Subtle highlight fold #}
+                    <path d="M19 30 C21 17, 32 10, 44 13" stroke="rgba(255,255,255,0.28)" stroke-width="2.2" stroke-linecap="round"/>
+                    {# Fluffy white fur brim #}
+                    <rect x="7" y="31" width="36" height="11" rx="5.5" fill="url(#mcSantaFur)" stroke="rgba(148,163,184,0.35)" stroke-width="1"/>
+                    {# Fluffy pom-pom at tip #}
+                    <circle cx="54.5" cy="21.5" r="6.5" fill="url(#mcSantaFur)" stroke="rgba(148,163,184,0.35)" stroke-width="1"/>
+                </svg>
+                {% endif %}
                 <img src="{{ brand_logo_image }}"
                      alt="MaxCinema"
                      class="responsive-logo"
@@ -136,8 +169,13 @@
                     aria-label="Toggle dark mode"
                     title="Switch light / dark mode"
                     class="w-9 h-9 rounded-full border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/10 text-gray-800 dark:text-yellow-300 hover:border-[#830506] hover:text-[#830506] dark:hover:text-yellow-200 flex items-center justify-center transition cursor-pointer">
-                <i class="fa-solid fa-moon text-sm dark:hidden" aria-hidden="true"></i>
-                <i class="fa-solid fa-sun text-sm hidden dark:inline-block" aria-hidden="true"></i>
+                <svg class="mc-theme-icon-moon w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+                </svg>
+                <svg class="mc-theme-icon-sun w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"/>
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                </svg>
                 <span class="sr-only" data-theme-toggle-label>Toggle color theme</span>
             </button>
 
@@ -164,9 +202,12 @@
                     aria-label="Toggle navigation menu"
                     aria-expanded="false"
                     aria-controls="NavMenu"
-                    class="menu-btn-modern flex lg:hidden w-9 h-9 rounded-full border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/10 text-gray-800 dark:text-white items-center justify-center transition cursor-pointer">
-                <i class="fa-solid fa-bars text-sm" data-menu-open-icon aria-hidden="true"></i>
-                <i class="fa-solid fa-xmark text-base hidden" data-menu-close-icon aria-hidden="true"></i>
+                    class="mc-menu-toggle flex lg:hidden w-9 h-9 rounded-full border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/10 items-center justify-center transition cursor-pointer">
+                <span class="mc-burger" aria-hidden="true">
+                    <span class="mc-burger-line mc-burger-top"></span>
+                    <span class="mc-burger-line mc-burger-mid"></span>
+                    <span class="mc-burger-line mc-burger-bot"></span>
+                </span>
             </button>
         </div>
 

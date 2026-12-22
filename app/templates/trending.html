@@ -27,11 +27,11 @@
     <div id="{{ section_id }}_container" class="flex overflow-x-auto gap-4 pb-6 scrollbar-hide scroll-smooth px-2 snap-x">
         {% for video in items %}
             <a href='{{ video_entry_url(video) }}'
-               class="relative download-ad-trigger flex-none w-[150px] md:w-[200px] aspect-[2/3] rounded-xl overflow-hidden bg-gray-100 border border-gray-200 hover:border-[#830506] transition-all duration-300 hover:scale-105 hover:shadow-lg group/card snap-start">
+               class="mc-snow-card relative download-ad-trigger flex-none w-[150px] md:w-[200px] aspect-[2/3] rounded-xl overflow-hidden bg-gray-100 dark:bg-[#17171f] border border-gray-200 dark:border-white/10 hover:border-[#830506] transition-all duration-300 hover:scale-105 hover:shadow-lg group/card snap-start">
                 
-                <div class="absolute top-2 left-2 z-10 bg-white/90 backdrop-blur-sm px-2 py-1 rounded-lg flex items-center gap-1 border border-gray-200 shadow-sm">
-                    <i class="fas fa-star text-yellow-500 text-[10px]"></i>
-                    <span class="text-[10px] font-bold text-gray-900">{{ video.rating | round(1) }}</span>
+                <div class="absolute top-3 left-2 z-20 bg-white/95 dark:bg-black/80 backdrop-blur-sm px-2 py-1 rounded-lg flex items-center gap-1 border border-gray-200 dark:border-white/15 shadow-sm">
+                    <i class="fas fa-star text-yellow-500 text-[10px]" aria-hidden="true"></i>
+                    <span class="text-[10px] font-bold text-gray-900 dark:text-white">{{ video.rating | round(1) }}</span>
                 </div>
 
                 <img src="{{ video.image }}" alt="{{ video.name }}" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-110" loading="lazy">
@@ -40,18 +40,18 @@
 
                 <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity duration-300">
                     <div class="bg-[#830506] h-12 w-12 rounded-full flex items-center justify-center shadow-lg transform scale-0 group-hover/card:scale-100 transition-transform duration-300 border-2 border-white">
-                        <i class="fa-solid fa-play text-white ml-1"></i>
+                        <i class="fa-solid fa-play text-white ml-1" aria-hidden="true"></i>
                     </div>
                 </div>
 
                 <div class="absolute bottom-0 left-0 w-full p-3">
-                    <h3 class="text-white text-xs md:text-sm font-bold line-clamp-2 leading-tight mb-1 group-hover/card:text-[#830506] transition-colors drop-shadow-md">
+                    <h3 class="text-white text-xs md:text-sm font-bold line-clamp-2 leading-tight mb-1 group-hover/card:text-red-300 transition-colors drop-shadow-md">
                         {{ video.name }}
                     </h3>
                     <div class="flex justify-between items-center text-[10px] text-gray-300 font-bold uppercase tracking-wider">
                         <span>{{ video.date_added.strftime('%Y') }}</span>
                         <div class="flex items-center gap-1">
-                            <i class="fas fa-comment text-[8px]"></i> {{ video.total_comment }}
+                            <i class="fas fa-comment text-[8px]" aria-hidden="true"></i> {{ video.total_comment }}
                         </div>
                     </div>
                 </div>
@@ -66,22 +66,22 @@
 <div class="w-full max-w-[1600px] mx-auto px-0 lg:px-8 mt-24 mb-12">
     
     <div class="text-center mb-8 px-4">
-        <h1 class="text-3xl md:text-5xl font-black text-gray-900 italic uppercase tracking-tighter">
-            MaxCinema <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#830506] to-red-600">Charts</span>
+        <h1 class="text-3xl md:text-5xl font-black text-gray-900 dark:text-white italic uppercase tracking-tighter">
+            MaxCinema <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#830506] to-red-500">Charts</span>
         </h1>
-        <p class="text-gray-500 text-[10px] md:text-xs font-bold uppercase tracking-[0.3em] mt-2">
+        <p class="text-gray-500 dark:text-gray-400 text-[10px] md:text-xs font-bold uppercase tracking-[0.3em] mt-2">
             Top Rated • Most Viewed • Classics
         </p>
     </div>
 
-    <div class="sticky top-20 z-40 bg-white/95 backdrop-blur-md border-y border-gray-100 py-3 mb-8 shadow-sm">
+    <div class="sticky top-20 z-40 bg-white/95 dark:bg-[#0c0c10]/95 backdrop-blur-md border-y border-gray-100 dark:border-white/10 py-3 mb-8 shadow-sm">
         <div class="flex overflow-x-auto gap-3 px-4 lg:px-0 justify-start lg:justify-center scrollbar-hide">
-            <a href="#MoviesTrendingSection" class="px-4 py-1.5 bg-gray-100 hover:bg-[#830506] hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap">Movies</a>
-            <a href="#SeriesTrendingSection" class="px-4 py-1.5 bg-gray-100 hover:bg-[#830506] hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap">Series</a>
-            <a href="#ActionTrendingSection" class="px-4 py-1.5 bg-gray-100 hover:bg-[#830506] hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap">Action</a>
-            <a href="#AnimationTrendingSection" class="px-4 py-1.5 bg-gray-100 hover:bg-[#830506] hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap">Anime</a>
-            <a href="#NewbieTrendingSection" class="px-4 py-1.5 bg-gray-100 hover:bg-[#830506] hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap">Starters</a>
-            <a href="#OldTrendingSection" class="px-4 py-1.5 bg-yellow-100 text-yellow-700 hover:bg-yellow-500 hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap"><i class="fa-solid fa-crown mr-1"></i> Legends</a>
+            <a href="#MoviesTrendingSection" class="px-4 py-1.5 bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-gray-100 hover:bg-[#830506] hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap">Movies</a>
+            <a href="#SeriesTrendingSection" class="px-4 py-1.5 bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-gray-100 hover:bg-[#830506] hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap">Series</a>
+            <a href="#ActionTrendingSection" class="px-4 py-1.5 bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-gray-100 hover:bg-[#830506] hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap">Action</a>
+            <a href="#AnimationTrendingSection" class="px-4 py-1.5 bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-gray-100 hover:bg-[#830506] hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap">Anime</a>
+            <a href="#NewbieTrendingSection" class="px-4 py-1.5 bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-gray-100 hover:bg-[#830506] hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap">Starters</a>
+            <a href="#OldTrendingSection" class="px-4 py-1.5 bg-yellow-100 dark:bg-yellow-500/20 text-yellow-700 dark:text-yellow-300 hover:bg-yellow-500 hover:text-white rounded-full text-[10px] font-black uppercase tracking-wide transition-colors whitespace-nowrap"><i class="fa-solid fa-crown mr-1" aria-hidden="true"></i> Legends</a>
         </div>
     </div>
 
