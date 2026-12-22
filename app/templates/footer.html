@@ -14,44 +14,47 @@
                     Your ultimate destination for the latest movies, series, and trailers. Experience cinema like never before.
                 </p>
                 <div class="flex gap-4 text-gray-400 mt-2">
-                    <a href="https://t.me/MaxCinemaOfficial" class="hover:text-[#830506] hover:scale-110 transition-all"><i class="fa-brands fa-telegram text-xl"></i></a>
-                    <a href="#" class="hover:text-[#830506] hover:scale-110 transition-all"><i class="fa-brands fa-x-twitter text-xl"></i></a>
-                    <a href="#" class="hover:text-[#830506] hover:scale-110 transition-all"><i class="fa-brands fa-facebook text-xl"></i></a>
-                    <a href="https://www.instagram.com/maxcinemahq/" target="_blank" rel="noopener noreferrer" aria-label="Follow MaxCinema on Instagram" class="hover:text-[#830506] hover:scale-110 transition-all"><i class="fa-brands fa-instagram text-xl"></i></a>
+                    <a href="{{ telegram_main_group_url }}" target="_blank" rel="noopener noreferrer" aria-label="Follow MaxCinema on Telegram" class="hover:text-[#830506] hover:scale-110 transition-all"><i class="fa-brands fa-telegram text-xl" aria-hidden="true"></i></a>
+                    {% if follow_links and follow_links.youtube %}
+                    <a href="{{ follow_links.youtube }}" target="_blank" rel="noopener noreferrer" aria-label="Follow MaxCinema on YouTube" class="hover:text-[#830506] hover:scale-110 transition-all"><i class="fa-brands fa-youtube text-xl" aria-hidden="true"></i></a>
+                    {% endif %}
+                    {% if follow_links and follow_links.tiktok %}
+                    <a href="{{ follow_links.tiktok }}" target="_blank" rel="noopener noreferrer" aria-label="Follow MaxCinema on TikTok" class="hover:text-[#830506] hover:scale-110 transition-all"><i class="fa-brands fa-tiktok text-xl" aria-hidden="true"></i></a>
+                    {% endif %}
+                    <a href="https://www.instagram.com/maxcinemahq/" target="_blank" rel="noopener noreferrer" aria-label="Follow MaxCinema on Instagram" class="hover:text-[#830506] hover:scale-110 transition-all"><i class="fa-brands fa-instagram text-xl" aria-hidden="true"></i></a>
                 </div>
             </div>
 
             <div class="flex flex-col space-y-4">
                 <h4 class="text-white font-black uppercase tracking-widest text-xs border-b-2 border-[#830506] pb-2 inline-block md:self-start mx-auto md:mx-0 w-fit">Company</h4>
-                <ul class="text-gray-500 space-y-2 text-xs md:text-sm font-bold uppercase tracking-wide">
-                    <li><a href="{{ url_for('main.contact_us') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]"></i> Contact Us</a></li>
-                    <li><a href="{{ url_for('main.privacy') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]"></i> Privacy Policy</a></li>
-                    <li><a href="{{ url_for('main.dcma') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]"></i> DMCA Takedown</a></li>
-                    <li><a href="{{ url_for('main.sitemap_page') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]"></i> Sitemap</a></li>
+                <ul class="text-gray-400 space-y-2 text-xs md:text-sm font-bold uppercase tracking-wide">
+                    <li><a href="{{ url_for('main.contact_us') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]" aria-hidden="true"></i> Contact Us</a></li>
+                    <li><a href="{{ url_for('main.privacy') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]" aria-hidden="true"></i> Privacy Policy</a></li>
+                    <li><a href="{{ url_for('main.dcma') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]" aria-hidden="true"></i> DMCA Takedown</a></li>
+                    <li><a href="{{ url_for('main.sitemap_page') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]" aria-hidden="true"></i> Sitemap</a></li>
                 </ul>
             </div>
 
             <div class="flex flex-col space-y-4">
                 <h4 class="text-white font-black uppercase tracking-widest text-xs border-b-2 border-[#830506] pb-2 inline-block md:self-start mx-auto md:mx-0 w-fit">Resources</h4>
-                <ul class="text-gray-500 space-y-2 text-xs md:text-sm font-bold uppercase tracking-wide">
-                    <li><a href="{{ url_for('main.social_page') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]"></i> Social Edits</a></li>
-                    <li><a href="{{ url_for('main.navbar', nav='request') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]"></i> Movie Request</a></li>
-                    <li><a href="{{ url_for('main.trailer') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]"></i> Movie Teasers</a></li>
-                    <li><a href="{{ url_for('main.release_calendar') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]"></i> Release Calendar</a></li>
-                    <li><a href="{{ url_for('main.street_fighter_guide') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]"></i> Street Fighter Guide</a></li>
-                    <li><a href="#" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]"></i> Subtitle Search</a></li>
-                    <li><a href="#" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]"></i> NPDL Library</a></li>
+                <ul class="text-gray-400 space-y-2 text-xs md:text-sm font-bold uppercase tracking-wide">
+                    <li><a href="{{ url_for('main.social_page') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]" aria-hidden="true"></i> Social Edits</a></li>
+                    <li><a href="{{ url_for('sports.index') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]" aria-hidden="true"></i> Sports Hub</a></li>
+                    <li><a href="{{ url_for('main.navbar', nav='request') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]" aria-hidden="true"></i> Movie Request</a></li>
+                    <li><a href="{{ url_for('main.trailer') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]" aria-hidden="true"></i> Movie Teasers</a></li>
+                    <li><a href="{{ url_for('main.release_calendar') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]" aria-hidden="true"></i> Release Calendar</a></li>
+                    <li><a href="{{ url_for('main.street_fighter_guide') }}" class="hover:text-white transition-colors flex items-center justify-center md:justify-start gap-2"><i class="fa-solid fa-angle-right text-[#830506] text-[10px]" aria-hidden="true"></i> Street Fighter Guide</a></li>
                 </ul>
             </div>
         </div>
 
         <div class="w-full bg-black py-6 border-t border-white/5">
             <div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-4">
-                <p class="text-gray-600 text-[10px] font-black tracking-widest uppercase">
-                    &copy; 2025 MAXCINEMA. All Rights Reserved.
+                <p class="text-gray-500 text-[10px] font-black tracking-widest uppercase">
+                    &copy; 2026 MAXCINEMA. All Rights Reserved.
                 </p>
-                <p class="text-gray-600 text-[10px] font-medium italic flex items-center gap-1">
-                    Designed for <i class="fa-solid fa-heart text-[#830506]"></i> Cinema
+                <p class="text-gray-500 text-[10px] font-medium italic flex items-center gap-1">
+                    Designed for <i class="fa-solid fa-heart text-[#830506]" aria-hidden="true"></i> Cinema
                 </p>
             </div>
         </div>

@@ -8,6 +8,19 @@
     {% set page_type = seo.type if seo else 'website' %}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        (function() {
+            try {
+                var stored = localStorage.getItem('maxcinema-theme');
+                var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                var isDark = stored === 'dark' || (!stored && prefersDark);
+                document.documentElement.classList.toggle('dark', isDark);
+                var meta = document.querySelector('meta[name="color-scheme"]');
+                if (meta) meta.setAttribute('content', stored === 'dark' || stored === 'light' ? stored : 'light dark');
+            } catch (e) {}
+        })();
+    </script>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="msvalidate.01" content="D61C17DB83983B07193F6C30C37F2668" />
     <meta name="google-site-verification" content="nCBaAg2GCGanadEIgg0wjrMbZC67MjY3HW6U" />
@@ -35,17 +48,17 @@
     <style>
     /* Default size for Phone */
     .responsive-logo {
-        height: 40px;
+        height: 38px;
         width: auto;
     }
 
     /* Size for Tablet and Laptop (Screens wider than 768px) */
     @media (min-width: 768px) {
         .responsive-logo {
-            height: 60px; /* Bigger! */
+            height: 46px;
         }
     }
-</style>
+    </style>
 
     <title>{% if seo %}{{ page_title }}{% else %}{% block title %}MaxCinema - Movies, Series & Anime{% endblock %}{% endif %}</title>
     <link rel="canonical" href="{{ page_canonical }}">
@@ -65,7 +78,7 @@
        data-smartlink-url="{{ ads.smartlink_url or '' }}"
        data-smartlink-mode="{{ smartlink_mode }}"
        data-country="{{ country or 'XX' }}"
-       class="relative overflow-x-hidden bg-gray-100 scroll-mt-20 {% if dark %} dark:bg-[#0a0a0a] {% endif %} xl:pb-7">
+       class="relative overflow-x-hidden bg-gray-100 dark:bg-[#08080b] text-gray-900 dark:text-gray-100 scroll-mt-20 xl:pb-7 transition-colors duration-200">
     <!-- ═══════════════════════════════════════════════════════════
          HIIT CAMPAIGN — GLOBAL CONFIG (change date here only)
          ═══════════════════════════════════════════════════════════ -->
@@ -74,29 +87,24 @@
         window.HIIT_COHORT_DATE = new Date("2026-07-27T08:00:00");
         // ← UPDATE THIS to the correct HiiT WhatsApp number (verify before go-live)
         window.HIIT_WHATSAPP   = "2347038039526";
-        window.getCsrfToken = function () {
-            const meta = document.querySelector('meta[name="csrf-token"]');
-            return meta ? meta.getAttribute('content') || '' : '';
+        window.getCsrfToken = function() {
+            var meta = document.querySelector('meta[name="csrf-token"]');
+            return meta ? (meta.getAttribute('content') || '') : '';
         };
     </script>
-    
 
-    {% if not dark %}
-        {%include "header.html"%}
-    {% else %}
-        {% include "darkheader.html" %}
-    {% endif %}
+    {% include "header.html" %}
 
-    <div class="w-full xl:w-[85%] xl:max-w-[1600px] mx-auto bg-white min-h-screen flex flex-col
-                xl:border-x-2 xl:border-[#830506] xl:shadow-2xl 
-                {% if dark %} dark:bg-[#0a0a0a] overflow-hidden dark:border-gray-800 {% endif %} xl:rounded-b-lg">
+    <div class="w-full xl:w-[92%] xl:max-w-[1600px] mx-auto bg-white dark:bg-[#0e0e13] min-h-screen flex flex-col
+                xl:border-x xl:border-gray-200 dark:xl:border-white/10 xl:shadow-2xl xl:rounded-b-xl transition-colors duration-200">
 
-        <div style="height: var(--header-height, 80px);" class="w-full md:-mb-28 transition-all duration-300"></div>
+        <div id="header-spacer" style="height: var(--header-height, 68px);" class="w-full shrink-0"></div>
 
         {% if follow_links %}
         <div id="social-banner"
-             class="w-full bg-[#830506] text-white"
-             role="banner">
+             class="relative w-full bg-[#830506] text-white"
+             role="region"
+             aria-label="Follow MaxCinema">
             <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 pr-10 text-center">
                 <span class="text-[11px] font-black uppercase tracking-widest">Follow MaxCinema</span>
                 {% if follow_links.youtube %}
@@ -115,8 +123,9 @@
                 {% endif %}
             </div>
             <button id="social-banner-close"
+                    type="button"
                     onclick="document.getElementById('social-banner').style.display='none'; localStorage.setItem('social_banner_dismissed','1');"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white transition p-1 z-20"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white transition p-1 z-20 cursor-pointer"
                     aria-label="Dismiss banner">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
@@ -133,10 +142,10 @@
         </script>
         {% endif %}
 
-        <main class="w-full px-4 sm:px-4 xl:px-8 max-w-7xl mx-auto flex-grow">
+        <main class="w-full px-3 sm:px-4 xl:px-8 max-w-7xl mx-auto flex-grow">
             
 {% if (show_top_banner is not defined or show_top_banner) and ad_slot_enabled('top_banner', 'banner') %}
-  <section class="mt-4 xl:-mt-15 px-0 md:px-12 xl:px-24 {% if top_banner_mobile_only %} block md:hidden {% endif %}">
+  <section class="mt-4 px-0 md:px-12 xl:px-24 {% if top_banner_mobile_only %} block md:hidden {% endif %}">
     {% set banner_ad_slot = 'top_banner' %}
     {% include 'ads/banner.html' %}
   </section>
@@ -145,36 +154,36 @@
             {% block content %}
             {% endblock %}
         </main>
+
+        <div id="comment-notification" role="status" aria-live="polite"></div>
+        <div id="trailer-comment-notification" role="status" aria-live="polite"></div>
         
-       <div id="cookie-banner" 
-     style="position: fixed; bottom: -300px; left: 20px; right: 20px; transition: all 0.8s ease-in-out; z-index: 999999;"
-     class="md:left-auto md:right-10 md:max-w-sm bg-white border-l-4 border-[#830506] shadow-2xl p-6 rounded-r-xl">
-    <div class="text-left">
-        <h4 class="text-gray-900 font-black uppercase text-xs tracking-widest mb-1">Cookie Policy</h4>
-        <p class="text-gray-500 text-[11px] md:text-xs leading-relaxed mb-4">
-            We use cookies to improve your experience. By using MaxCinema, you agree to our <a href="{{ url_for('main.privacy') }}" class="text-[#830506] font-bold underline">Privacy Policy</a>.
-        </p>
-        <div class="flex gap-3">
-            <button id="accept-cookies" class="bg-[#830506] text-white text-[10px] font-black uppercase px-8 py-2.5 rounded-full hover:bg-black transition-all cursor-pointer shadow-lg active:scale-95">
-                Accept
-            </button>
-            <button id="close-banner" class="text-gray-400 hover:text-gray-600 text-[10px] font-black uppercase cursor-pointer">
-                Dismiss
-            </button>
+        <div id="cookie-banner"
+             style="position: fixed; bottom: -300px; left: 16px; right: 16px; transition: bottom 0.6s ease-in-out; z-index: 99999;"
+             class="md:left-auto md:right-8 md:max-w-sm bg-white dark:bg-[#16161c] border border-gray-200 dark:border-white/15 border-l-4 border-l-[#830506] shadow-2xl p-5 rounded-xl">
+            <div class="text-left">
+                <h4 class="text-gray-900 dark:text-white font-black uppercase text-xs tracking-widest mb-1">Cookie Policy</h4>
+                <p class="text-gray-600 dark:text-gray-300 text-[11px] md:text-xs leading-relaxed mb-4">
+                    We use cookies to improve your experience. By using MaxCinema, you agree to our <a href="{{ url_for('main.privacy') }}" class="text-[#830506] dark:text-red-400 font-bold underline">Privacy Policy</a>.
+                </p>
+                <div class="flex gap-3">
+                    <button id="accept-cookies" type="button" class="bg-[#830506] text-white text-[10px] font-black uppercase px-7 py-2.5 rounded-full hover:bg-black transition-all cursor-pointer shadow-lg active:scale-95">
+                        Accept
+                    </button>
+                    <button id="close-banner" type="button" class="text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-white text-[10px] font-black uppercase cursor-pointer">
+                        Dismiss
+                    </button>
+                </div>
+            </div>
         </div>
+
+        {% include "footer.html" %}
     </div>
-</div>
 
-        {%include "footer.html"%}
-    </div>
-    
-
-
-    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/trending.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/comment.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/recent.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/comment.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/recent.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/analytics.js') }}" defer></script>
     
     <script>
         function setHeaderPadding() {
@@ -201,27 +210,25 @@
 
         if (!banner) return;
 
-        // 1. Check if user already accepted
         if (localStorage.getItem('maxcinema_cookies_accepted')) {
             banner.style.display = 'none';
             return;
         }
 
-        // 2. Slide it up after 2 seconds
+        const sticky = document.getElementById('sticky-ad-wrapper');
+        const bottomOffset = sticky && sticky.offsetHeight > 0 ? (sticky.offsetHeight + 16) + 'px' : '24px';
+
         setTimeout(() => {
-            banner.style.bottom = '24px';
+            banner.style.bottom = bottomOffset;
         }, 2000);
 
-        // 3. Accept Logic
         if (acceptBtn) {
             acceptBtn.onclick = function() {
                 localStorage.setItem('maxcinema_cookies_accepted', 'true');
                 banner.style.bottom = '-300px';
-                console.log("Accepted");
             };
         }
 
-        // 4. Close Logic
         if (closeBtn) {
             closeBtn.onclick = function() {
                 banner.style.bottom = '-300px';
@@ -265,7 +272,7 @@
                                 const link = document.createElement('a');
                                 const rawUrl = String(movie.url || '#');
                                 link.href = rawUrl.startsWith('/') || rawUrl.startsWith('http://') || rawUrl.startsWith('https://') ? rawUrl : '#';
-                                link.className = "flex items-center p-3 hover:bg-gray-100 border-b border-gray-100 transition duration-150";
+                                link.className = "flex items-center p-3 hover:bg-gray-100 dark:hover:bg-white/10 border-b border-gray-100 dark:border-white/10 transition duration-150";
 
                                 const img = document.createElement('img');
                                 img.src = String(movie.image || '');
@@ -276,11 +283,11 @@
                                 textWrap.className = "flex flex-col text-left";
 
                                 const titleSpan = document.createElement('span');
-                                titleSpan.className = "text-sm font-bold text-gray-800 leading-tight";
+                                titleSpan.className = "text-sm font-bold text-gray-800 dark:text-gray-100 leading-tight";
                                 titleSpan.textContent = String(movie.name || '');
 
                                 const yearSpan = document.createElement('span');
-                                yearSpan.className = "text-xs text-gray-500 mt-1";
+                                yearSpan.className = "text-xs text-gray-500 dark:text-gray-400 mt-1";
                                 yearSpan.textContent = movie.year != null ? String(movie.year) : '';
 
                                 textWrap.appendChild(titleSpan);

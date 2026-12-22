@@ -1,397 +1,260 @@
-const gerneBtn = document.getElementById("gerneBtn");
-const gerneModal = document.getElementById("genreMenu");
+// MaxCinema public UI interactions: theme toggle, accessible nav, search, carousel, star ratings
+(function () {
+    const THEME_KEY = "maxcinema-theme";
+    const darkMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+    function getSystemTheme() {
+        return darkMedia && darkMedia.matches ? "dark" : "light";
+    }
+
+    function getStoredTheme() {
+        try {
+            const v = localStorage.getItem(THEME_KEY);
+            return v === "dark" || v === "light" ? v : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function applyTheme(stored) {
+        const effective = stored || getSystemTheme();
+        const isDark = effective === "dark";
+        document.documentElement.classList.toggle("dark", isDark);
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) {
+            meta.setAttribute("content", stored || "light dark");
+        }
+        document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
+            btn.setAttribute("aria-pressed", String(isDark));
+            const nextLabel = isDark ? "Switch to light mode" : "Switch to dark mode";
+            btn.setAttribute("aria-label", nextLabel);
+            btn.setAttribute("title", nextLabel);
+            const sr = btn.querySelector("[data-theme-toggle-label]");
+            if (sr) sr.textContent = nextLabel;
+        });
+    }
+
+    function toggleTheme() {
+        const currentlyDark = document.documentElement.classList.contains("dark");
+        const target = currentlyDark ? "light" : "dark";
+        const systemTheme = getSystemTheme();
+        try {
+            if (target === systemTheme) {
+                localStorage.removeItem(THEME_KEY);
+                applyTheme(null);
+                return;
+            }
+            localStorage.setItem(THEME_KEY, target);
+        } catch (e) {
+            // Apply in-memory even if storage is blocked
+        }
+        applyTheme(target);
+    }
+
+    // Initialize accessible toggle state
+    applyTheme(getStoredTheme());
+
+    document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
+        btn.addEventListener("click", toggleTheme);
+    });
+
+    // Follow OS changes only when user has not pinned an explicit override
+    if (darkMedia && typeof darkMedia.addEventListener === "function") {
+        darkMedia.addEventListener("change", () => {
+            if (!getStoredTheme()) {
+                applyTheme(null);
+            }
+        });
+    }
+
+    // Keep open tabs synchronized
+    window.addEventListener("storage", (e) => {
+        if (e.key === THEME_KEY) {
+            applyTheme(getStoredTheme());
+        }
+    });
+
+    // Header height helper
+    function updateHeaderHeight() {
+        const header = document.getElementById("header");
+        if (header) {
+            document.documentElement.style.setProperty("--header-height", header.offsetHeight + "px");
+        }
+    }
+
+    // Dismissible seasonal ribbon
+    const holidayClose = document.getElementById("holiday-ribbon-close");
+    const holidayRibbon = document.getElementById("holiday-ribbon");
+    if (holidayClose && holidayRibbon) {
+        holidayClose.addEventListener("click", () => {
+            holidayRibbon.style.display = "none";
+            try {
+                sessionStorage.setItem("maxcinema_holiday_dismissed", "1");
+            } catch (e) {}
+            updateHeaderHeight();
+        });
+    }
+
+    // Accessible Genres dropdown (click + Escape + outside click + fine-pointer hover preview)
+    const gerneBtn = document.getElementById("gerneBtn");
+    const gerneModal = document.getElementById("genreMenu");
+    const genreWrapper = document.getElementById("genreDropdownWrapper");
+    let genreHoverTimer = null;
+
+    function setGenreOpen(open) {
+        if (!gerneBtn || !gerneModal) return;
+        gerneModal.classList.toggle("hidden", !open);
+        gerneModal.classList.toggle("hiddennav", open);
+        gerneModal.classList.toggle("pointer-events-auto", open);
+        gerneModal.classList.toggle("pointer-events-none", !open);
+        gerneBtn.setAttribute("aria-expanded", String(open));
+    }
+
+    if (gerneBtn && gerneModal) {
+        gerneBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const isOpen = !gerneModal.classList.contains("hidden");
+            setGenreOpen(!isOpen);
+        });
+
+        const hoverTarget = genreWrapper || gerneBtn;
+        const supportsHover = window.matchMedia && window.matchMedia("(hover: hover)").matches;
+        if (supportsHover) {
+            hoverTarget.addEventListener("pointerenter", (e) => {
+                if (e.pointerType === "touch") return;
+                clearTimeout(genreHoverTimer);
+                setGenreOpen(true);
+            });
+            hoverTarget.addEventListener("pointerleave", (e) => {
+                if (e.pointerType === "touch") return;
+                genreHoverTimer = setTimeout(() => setGenreOpen(false), 140);
+            });
+        }
+    }
+
+    // Mobile nav drawer
+    const menuBtn = document.getElementById("Mobile-nav-btn");
+    const navMenu = document.getElementById("NavMenu");
+    const openIcon = menuBtn ? menuBtn.querySelector("[data-menu-open-icon]") : null;
+    const closeIcon = menuBtn ? menuBtn.querySelector("[data-menu-close-icon]") : null;
+
+    function setMobileMenuOpen(open) {
+        if (!menuBtn || !navMenu) return;
+        navMenu.classList.toggle("hidden", !open);
+        menuBtn.setAttribute("aria-expanded", String(open));
+        if (openIcon) openIcon.classList.toggle("hidden", open);
+        if (closeIcon) closeIcon.classList.toggle("hidden", !open);
+        updateHeaderHeight();
+    }
+
+    // Desktop & Mobile Search
+    const searchBtn = document.getElementById("SearchBtn");
+    const deskSearch = document.getElementById("desktopSearch");
+    const deskSearchInput = document.getElementById("SearchInput");
+    const mobileSearchBtn = document.getElementById("MobileSearchBtn");
+    const mobileSearch = document.getElementById("MobileSearch");
+    const mobileSearchInput = document.getElementById("MobileSearchInput");
+
+    function setDesktopSearchOpen(open) {
+        if (!deskSearch) return;
+        deskSearch.classList.toggle("hidden", !open);
+        if (searchBtn) searchBtn.setAttribute("aria-expanded", String(open));
+        if (open && deskSearchInput) deskSearchInput.focus();
+    }
+
+    function setMobileSearchOpen(open) {
+        if (!mobileSearch) return;
+        mobileSearch.classList.toggle("hidden", !open);
+        if (mobileSearchBtn) mobileSearchBtn.setAttribute("aria-expanded", String(open));
+        if (open && mobileSearchInput) mobileSearchInput.focus();
+        updateHeaderHeight();
+    }
+
+    if (menuBtn && navMenu) {
+        menuBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const opening = navMenu.classList.contains("hidden");
+            if (opening) setMobileSearchOpen(false);
+            setMobileMenuOpen(opening);
+        });
+    }
+
+    if (searchBtn && deskSearch) {
+        searchBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const opening = deskSearch.classList.contains("hidden");
+            if (opening) setGenreOpen(false);
+            setDesktopSearchOpen(opening);
+        });
+    }
+
+    if (mobileSearchBtn && mobileSearch) {
+        mobileSearchBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const opening = mobileSearch.classList.contains("hidden");
+            if (opening) setMobileMenuOpen(false);
+            setMobileSearchOpen(opening);
+        });
+    }
+
+    // Click outside & Escape key close overlays cleanly
+    document.addEventListener("click", (e) => {
+        if (gerneModal && !gerneModal.classList.contains("hidden")) {
+            if (!(genreWrapper && genreWrapper.contains(e.target))) {
+                setGenreOpen(false);
+            }
+        }
+        if (deskSearch && !deskSearch.classList.contains("hidden")) {
+            if (!deskSearch.contains(e.target) && !(searchBtn && searchBtn.contains(e.target))) {
+                setDesktopSearchOpen(false);
+            }
+        }
+        if (mobileSearch && !mobileSearch.classList.contains("hidden")) {
+            if (!mobileSearch.contains(e.target) && !(mobileSearchBtn && mobileSearchBtn.contains(e.target))) {
+                setMobileSearchOpen(false);
+            }
+        }
+        if (navMenu && !navMenu.classList.contains("hidden")) {
+            if (!navMenu.contains(e.target) && !(menuBtn && menuBtn.contains(e.target))) {
+                setMobileMenuOpen(false);
+            }
+        }
+    });
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        setGenreOpen(false);
+        setDesktopSearchOpen(false);
+        setMobileSearchOpen(false);
+        setMobileMenuOpen(false);
+    });
+
+    // Featured carousel single-scroll controls (no double-scroll with inline onclick)
     const featureContainer = document.getElementById("featurecontain");
-const scrollRight = document.getElementById("ScrollRight");
-const scrollLeft = document.getElementById("ScrollLeft");
-const searchBtn = document.getElementById("SearchBtn");
-const desksearchContainer = document.getElementById("desktopSearch");
-const desksearchInput = document.getElementById("SearchInput");
-const genreNav = document.getElementById("MobilegenreNav");
-const menuBtn = document.querySelector(".menu-btn");
-const hamburger = document.querySelector(".menu-btn-burger");
-const nav = document.querySelector(".nav");
-const navMenu = document.querySelector(".menu-nav");
-const MobileSearchBtn = document.getElementById("MobileSearchBtn")
-const MobileSearch = document.getElementById("MobileSearch")
-const MobileSearchInput = document.getElementById("MobileSearchInput")
-
-let showMe = false;
-
-
-
-function toggleMenu(){
-    if(!showMe){
-        hamburger.classList.add("open")
-        nav.classList.add("open")
-        navMenu.classList.add("open")
-        showMe = true;
-    }else{
-        hamburger.classList.remove("open")
-        nav.classList.remove("open")
-        navMenu.classList.remove("open")
-        showMe = false;
+    const scrollLeft = document.getElementById("ScrollLeft");
+    const scrollRight = document.getElementById("ScrollRight");
+    if (featureContainer) {
+        if (scrollLeft) {
+            scrollLeft.addEventListener("click", () => {
+                featureContainer.scrollBy({ left: -320, behavior: "smooth" });
+            });
+        }
+        if (scrollRight) {
+            scrollRight.addEventListener("click", () => {
+                featureContainer.scrollBy({ left: 320, behavior: "smooth" });
+            });
+        }
     }
-}
-if (menuBtn) {
-    menuBtn.addEventListener("click", toggleMenu);
-}
+})();
 
-const toggleGenreMenu = ()=>{
-    gerneModal.classList.toggle("hiddennav");
-    gerneModal.classList.toggle("hidden");
-    gerneModal.classList.toggle("pointer-events-auto");
-    gerneModal.classList.toggle("pointer-events-none");
-};
-
-const closeGenreMenu = () =>{
-    gerneModal.classList.remove("hiddennav");
-    gerneModal.classList.add("hidden");
-    gerneModal.classList.remove("pointer-events-auto");
-    gerneModal.classList.add("pointer-events-none");
-}
-
-if (gerneBtn && gerneModal) {
-    gerneBtn.addEventListener("mouseenter", toggleGenreMenu);
-
-    gerneBtn.addEventListener("mouseleave", () => {
-        setTimeout(() => {
-            if(!gerneModal.matches(":hover") && !gerneBtn.matches(":hover")){
-                closeGenreMenu();
-            }
-        }, 100);
-    });
-
-    gerneModal.addEventListener("mouseleave", () => {
-        setTimeout(() => {
-            if(!gerneModal.matches(":hover") && !gerneBtn.matches(":hover")){
-                closeGenreMenu();
-            }
-        }, 100);
-    });
-}
-
-
-// Safe scrolling handlers: only wire up if the expected elements exist
-if (featureContainer && (scrollLeft || scrollRight)) {
-    let scrollInterval;
-
-    function startScroll(direction){
-        stopScroll();
-        // featureContainer guaranteed to exist in this block
-        scrollInterval = setInterval(()=>{
-            featureContainer.scrollBy({left: direction === "left"? -10 : 10, behavior: "auto"});
-        }, 10);
-    }
-
-    function stopScroll(){
-        clearInterval(scrollInterval)
-    }
-
-    if (scrollLeft) scrollLeft.addEventListener("mousedown", ()=>startScroll("left"));
-    if (scrollRight) scrollRight.addEventListener("mousedown", ()=>startScroll("right"));
-    document.addEventListener("mouseup", stopScroll);
-    document.addEventListener("mouseleave", stopScroll);
-
-    if (scrollLeft) {
-        scrollLeft.addEventListener("click", ()=>{
-            featureContainer.scrollBy({left: -300, behavior: "smooth"})
-        });
-    }
-
-    if (scrollRight) {
-        scrollRight.addEventListener("click", ()=>{
-            featureContainer.scrollBy({left: 300, behavior: "smooth"})
-        });
-    }
-}
-
-
-
-
-if (searchBtn && desksearchContainer && desksearchInput) {
-    searchBtn.addEventListener("click", ()=>{
-        desksearchContainer.classList.toggle("hidden");
-        desksearchContainer.classList.toggle("flex");
-        desksearchInput.focus();
-    });
-}
-if (MobileSearchBtn && MobileSearch && MobileSearchInput) {
-    MobileSearchBtn.addEventListener("click", ()=>{
-        MobileSearch.classList.toggle("hidden");
-        MobileSearch.classList.toggle("flex");
-        MobileSearchInput.focus();
-    });
-}
-
-document.addEventListener("click", (e)=>{
-    if(
-        searchBtn &&
-        desksearchContainer &&
-        desksearchInput &&
-        !searchBtn.contains(e.target) &&
-        !desksearchContainer.contains(e.target) &&
-        !desksearchInput.contains(e.target)
-    ){
-        desksearchContainer.classList.add("hidden");
-        desksearchContainer.classList.remove("flex");
-    }
-})
-
-
-if (genreNav) {
-    genreNav.scrollTo({ left: 60, behavior: 'smooth' });
-    setTimeout(() => genreNav.scrollTo({ left: 0, behavior: 'smooth' }), 500);
-}
-
-document.addEventListener("click", (e)=>{
-    if(menuBtn && nav && hamburger && navMenu && !menuBtn.contains(e.target) && !nav.contains(e.target)){
-        hamburger.classList.remove("open")
-        nav.classList.remove("open")
-        navMenu.classList.remove("open")
-        showMe = false;
-    }
-});
-
-document.addEventListener("click", (e) => {
-    if (
-        MobileSearch &&
-        MobileSearchBtn &&
-        !MobileSearch.contains(e.target) &&
-        !MobileSearchBtn.contains(e.target)
-    ) {
-        MobileSearch.classList.add("hidden");   // hide the search container
-        MobileSearch.classList.remove("flex");  // remove flex if you’re using it to show
-    }
-});
-
-// -------------------------
-// Star rating widget
-// -------------------------
-// (function () {
-//     const starContainer = document.getElementById('starRating');
-//     if (!starContainer) return; // not a movie page
-
-//     const stars = Array.from(starContainer.querySelectorAll('.star'));
-//     const ratingValueDisplay = document.getElementById('ratingValue');
-
-//     // Use page title or heading as a key to persist rating per-movie (sanitized)
-//     const pageTitle = document.querySelector('h2')?.textContent?.trim() || document.title || 'movie';
-//     const storageKey = 'maxcinema_rating_' + pageTitle.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_\-]/g, '');
-
-//     function setRating(rating) {
-//         stars.forEach((s) => {
-//             const val = Number(s.dataset.value || 0);
-//             if (val <= rating) {
-//                 s.classList.remove('text-gray-300');
-//                 s.classList.add('text-yellow-400');
-//                 s.setAttribute('aria-checked', 'true');
-//             } else {
-//                 s.classList.remove('text-yellow-400');
-//                 s.classList.add('text-gray-300');
-//                 s.setAttribute('aria-checked', 'false');
-//             }
-//         });
-//         if (ratingValueDisplay) {
-//             ratingValueDisplay.textContent = rating ? `You rated ${rating}/5` : 'Not rated';
-//         }
-//         try {
-//             localStorage.setItem(storageKey, String(rating || 0));
-//         } catch (err) {
-//             // ignore storage errors
-//             console.warn('Could not persist rating', err);
-//         }
-//     }
-
-//     // Initialize from storage
-//     const initial = Number(localStorage.getItem(storageKey)) || 0;
-//     setRating(initial);
-
-//     // Hover behavior
-//     stars.forEach((star) => {
-//         const value = Number(star.dataset.value || 0);
-//         star.addEventListener('mouseenter', () => {
-//             stars.forEach((s) => {
-//                 const v = Number(s.dataset.value || 0);
-//                 if (v <= value) {
-//                     s.classList.remove('text-gray-300');
-//                     s.classList.add('text-yellow-400');
-//                 } else {
-//                     s.classList.remove('text-yellow-400');
-//                     s.classList.add('text-gray-300');
-//                 }
-//             });
-//         });
-
-//         star.addEventListener('mouseleave', () => {
-//             // restore persisted rating
-//             const saved = Number(localStorage.getItem(storageKey)) || 0;
-//             setRating(saved);
-//         });
-
-//         star.addEventListener('click', () => {
-//             const saved = Number(localStorage.getItem(storageKey)) || 0;
-//             const newRating = value === saved ? 0 : value; // clicking same rating clears
-//             setRating(newRating);
-//         });
-//     });
-// })();
-
-
-// (function () {
-//     const container = document.getElementById('starRating');
-//     if (!container) return;
-
-//     const stars = Array.from(container.querySelectorAll('.star'));
-//     const ratingValueDisplay = document.getElementById('ratingValue');
-//     const videoId = container.dataset.videoId;
-
-//     let currentRating = 0; // stores the rating user clicked
-
-//     function updateStars(rating) {
-//         stars.forEach(s => {
-//             const val = Number(s.dataset.value);
-//             if (val <= rating) {
-//                 s.classList.remove('text-gray-300');
-//                 s.classList.add('text-yellow-400');
-//             } else {
-//                 s.classList.remove('text-yellow-400');
-//                 s.classList.add('text-gray-300');
-//             }
-//         });
-//     }
-
-//     function updateRatingUI(data) {
-//         ratingValueDisplay.textContent = `${data.average_rating} / 5 (${data.num_votes} votes)`;
-
-//         for (let i = 1; i <= 5; i++) {
-//             const bar = document.querySelector(`#breakdown .flex:nth-child(${6-i}) .rating-bar`);
-//             const pct = data.num_votes ? (data.breakdown[i]/data.num_votes*100) : 0;
-//             bar.style.width = pct + '%';
-//         }
-//     }
-
-//     stars.forEach(star => {
-//         const val = Number(star.dataset.value);
-
-//         // Hover preview
-//         star.addEventListener('mouseenter', () => updateStars(val));
-//         star.addEventListener('mouseleave', () => updateStars(currentRating)); // restore current rating
-
-//         // Click to set rating
-//         star.addEventListener('click', () => {
-//             fetch(`/rate/${videoId}`, {
-//                 method: 'POST',
-//                 headers: {'Content-Type': 'application/json'},
-//                 body: JSON.stringify({rating: val})
-//             })
-//             .then(res => res.json())
-//             .then(data => {
-//                 currentRating = val;          // Update local clicked rating
-//                 updateStars(currentRating);   // Reflect immediately in UI
-//                 updateRatingUI(data);         // Update average + breakdown
-//             });
-//         });
-//     });
-
-//     // Initialize UI with existing rating from backend
-//     fetch(`/rate/${videoId}`, {
-//         method: 'GET'
-//     })
-//     .then(res => res.json())
-//     .then(data => {
-//         currentRating = Math.round(data.average_rating); // show stars approx
-//         updateStars(currentRating);
-//         updateRatingUI(data);
-//     });
-
-// })();
-
-// document.addEventListener('DOMContentLoaded', () => {
-//     const container = document.getElementById('starRating');
-//     if (!container) return;
-
-//     const stars = Array.from(container.querySelectorAll('.star'));
-//     const ratingValueDisplay = document.getElementById('ratingValue');
-//     const averageRatingDisplay = document.getElementById('averageRating');
-//     const videoId = container.dataset.videoId;
-//     const storageKey = `video_rating_${videoId}`;
-
-//     let currentRating = 0;
-
-//     function updateStars(rating) {
-//         stars.forEach(s => {
-//             const val = Number(s.dataset.value);
-//             if (val <= rating) {
-//                 s.classList.remove('text-gray-300');
-//                 s.classList.add('text-yellow-400');
-//             } else {
-//                 s.classList.remove('text-yellow-400');
-//                 s.classList.add('text-gray-300');
-//             }
-//         });
-//     }
-
-//     function updateRatingUI(data) {
-//         if (ratingValueDisplay) {
-//             ratingValueDisplay.textContent = `${data.average_rating.toFixed(1)} / 5 (${data.num_votes} votes)`;
-//         }
-//         if (averageRatingDisplay) {
-//             averageRatingDisplay.textContent = data.average_rating.toFixed(1);
-//             // Update number of votes as well
-//             const votesEl = averageRatingDisplay.nextElementSibling;
-//             if (votesEl) {
-//                 votesEl.textContent = `(${data.num_votes} votes)`;
-//             }
-//         }
-//     }
-
-//     stars.forEach(star => {
-//         const val = Number(star.dataset.value);
-
-//         // Hover preview
-//         star.addEventListener('mouseenter', () => updateStars(val));
-//         star.addEventListener('mouseleave', () => updateStars(currentRating));
-
-//         // Click to set rating
-//         star.addEventListener('click', () => {
-//             fetch(`/rate/${videoId}`, {
-//                 method: 'POST',
-//                 headers: {'Content-Type': 'application/json'},
-//                 body: JSON.stringify({rating: val})
-//             })
-//             .then(res => res.json())
-//             .then(data => {
-//                 currentRating = val;
-//                 updateStars(currentRating);
-//                 updateRatingUI(data);
-
-//                 // Save user's own rating in localStorage
-//                 localStorage.setItem(storageKey, val);
-//             })
-//             .catch(err => console.error('Rating error:', err));
-//         });
-//     });
-
-//     // Initialize UI
-//     const savedRating = localStorage.getItem(storageKey);
-
-//     fetch(`/rate/${videoId}`, { method: 'GET' })
-//         .then(res => res.json())
-//         .then(data => {
-//             currentRating = savedRating ? Number(savedRating) : Math.round(data.average_rating);
-//             updateStars(currentRating);
-//             updateRatingUI(data);
-//         })
-//         .catch(err => console.error('Fetch rating error:', err));
-// });
-
-document.addEventListener('DOMContentLoaded', () => {
-    const container = document.getElementById('starRating');
+// Star rating widget (CSRF-protected)
+document.addEventListener("DOMContentLoaded", () => {
+    const container = document.getElementById("starRating");
     if (!container) return;
 
-    const stars = Array.from(container.querySelectorAll('.star'));
-    const ratingValueDisplay = document.getElementById('ratingValue');
-    const averageRatingDisplay = document.getElementById('averageRating');
+    const stars = Array.from(container.querySelectorAll(".star"));
+    const ratingValueDisplay = document.getElementById("ratingValue");
+    const averageRatingDisplay = document.getElementById("averageRating");
     const videoId = container.dataset.videoId;
     const storageKey = `video_rating_${videoId}`;
 
@@ -399,25 +262,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateStars(rating, isUser = false) {
         const targetRating = parseFloat(rating);
-        stars.forEach(star => {
-            const starValue = parseFloat(star.getAttribute('data-value'));
-            star.classList.remove('full', 'half');
+        stars.forEach((star) => {
+            const starValue = parseFloat(star.getAttribute("data-value"));
+            star.classList.remove("full", "half");
 
             if (isUser || currentRating > 0) {
-                // If there's a user rating, fill all stars up to that point
-                if (starValue <= targetRating) star.classList.add('full');
+                if (starValue <= targetRating) star.classList.add("full");
             } else {
-                // Average rating logic
                 if (starValue <= Math.floor(targetRating)) {
-                    star.classList.add('full');
+                    star.classList.add("full");
                 } else if (starValue - 0.5 <= targetRating) {
-                    star.classList.add('half');
+                    star.classList.add("half");
                 }
             }
         });
     }
 
-    // --- STEP 1: Immediate Load from LocalStorage ---
     const savedRating = localStorage.getItem(storageKey);
     if (savedRating) {
         currentRating = parseFloat(savedRating);
@@ -425,44 +285,39 @@ document.addEventListener('DOMContentLoaded', () => {
         if (ratingValueDisplay) ratingValueDisplay.textContent = "Your rating saved";
     }
 
-    // --- STEP 2: Fetch Server Data ---
-    fetch(`/rate/${videoId}`, { method: 'GET' })
-        .then(res => res.json())
-        .then(data => {
-            // Update Numbers
+    fetch(`/rate/${videoId}`, { method: "GET" })
+        .then((res) => res.json())
+        .then((data) => {
             if (averageRatingDisplay) averageRatingDisplay.textContent = data.average_rating.toFixed(1);
-            
-            // Only update icons if user HAS NOT rated yet
             if (!savedRating) {
                 updateStars(data.average_rating, false);
             }
         })
-        .catch(err => console.error('Fetch error:', err));
+        .catch((err) => console.error("Fetch error:", err));
 
-    // --- STEP 3: Click Listeners ---
-    stars.forEach(star => {
-        const val = star.getAttribute('data-value');
-        
-        star.addEventListener('mouseenter', () => updateStars(val, true));
-        star.addEventListener('mouseleave', () => updateStars(currentRating || 0, currentRating > 0));
+    stars.forEach((star) => {
+        const val = star.getAttribute("data-value");
 
-        star.addEventListener('click', () => {
+        star.addEventListener("mouseenter", () => updateStars(val, true));
+        star.addEventListener("mouseleave", () => updateStars(currentRating || 0, currentRating > 0));
+
+        star.addEventListener("click", () => {
             const csrfMeta = document.querySelector('meta[name="csrf-token"]');
             fetch(`/rate/${videoId}`, {
-                method: 'POST',
+                method: "POST",
                 headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': csrfMeta ? (csrfMeta.getAttribute('content') || '') : ''
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": csrfMeta ? (csrfMeta.getAttribute("content") || "") : ""
                 },
-                body: JSON.stringify({rating: parseFloat(val)})
+                body: JSON.stringify({ rating: parseFloat(val) })
             })
-            .then(res => res.json())
-            .then(data => {
-                currentRating = parseFloat(val);
-                localStorage.setItem(storageKey, val);
-                updateStars(currentRating, true);
-                if (averageRatingDisplay) averageRatingDisplay.textContent = data.average_rating.toFixed(1);
-            });
+                .then((res) => res.json())
+                .then((data) => {
+                    currentRating = parseFloat(val);
+                    localStorage.setItem(storageKey, val);
+                    updateStars(currentRating, true);
+                    if (averageRatingDisplay) averageRatingDisplay.textContent = data.average_rating.toFixed(1);
+                });
         });
     });
 });

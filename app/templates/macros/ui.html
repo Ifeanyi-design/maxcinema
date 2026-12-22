@@ -1,0 +1,118 @@
+{# Shared public UI macros: media_card and render_pagination #}
+
+{% macro media_card(video, href=None, badge=None, eager=False, show_year=True, show_comments=True) %}
+{% set card_href = href or video_entry_url(video) %}
+{% set card_badge = badge if badge is not none else (video.type or '') %}
+<a class="group download-ad-trigger relative flex flex-col bg-white dark:bg-[#141418] rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100 dark:border-white/10 hover:-translate-y-1 cursor-pointer"
+   href="{{ card_href }}">
+    {% if video.rating is not none %}
+    <div class="absolute top-2 left-2 z-20 bg-white/90 dark:bg-black/80 backdrop-blur-sm px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm border border-gray-200 dark:border-white/15">
+        <i class="fas fa-star text-yellow-500 text-[9px]" aria-hidden="true"></i>
+        <span class="text-[10px] font-black text-gray-900 dark:text-white">{{ video.rating | round(1) }}</span>
+    </div>
+    {% endif %}
+
+    <div class="relative w-full aspect-[2/3] overflow-hidden bg-gray-100 dark:bg-white/5">
+        <img src="{{ video.image }}"
+             alt="{{ video.name }}"
+             class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+             {% if eager %}fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}>
+        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-300">
+            <span class="w-11 h-11 rounded-full bg-[#830506]/95 text-white flex items-center justify-center shadow-lg border-2 border-white/80 transform scale-90 group-hover:scale-100 transition-transform">
+                <i class="fa-solid fa-play text-sm ml-0.5" aria-hidden="true"></i>
+            </span>
+        </div>
+    </div>
+
+    <div class="p-3 flex flex-col flex-grow">
+        <h3 class="text-xs md:text-sm font-bold text-gray-900 dark:text-gray-100 line-clamp-2 mb-2 group-hover:text-[#830506] dark:group-hover:text-red-400 transition-colors leading-tight min-h-[2.5rem]">
+            {{ video.name }}{% if show_year and video.year_produced %} ({{ video.year_produced }}){% endif %}
+        </h3>
+
+        <div class="flex justify-between items-center text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase border-t pt-2 border-gray-100 dark:border-white/10 mt-auto gap-1">
+            {% if video.date_added %}
+            <span class="flex items-center gap-1 truncate">
+                <i class="fas fa-calendar-alt text-[#830506] dark:text-red-400" aria-hidden="true"></i>
+                {{ video.date_added.strftime('%Y') }}
+            </span>
+            {% endif %}
+            {% if card_badge %}
+            <span class="bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 px-2 py-0.5 rounded text-[9px] tracking-wide">
+                {{ card_badge }}
+            </span>
+            {% endif %}
+            {% if show_comments and video.total_comment is not none %}
+            <span class="flex items-center gap-1">
+                <i class="fas fa-comment text-[#830506] dark:text-red-400" aria-hidden="true"></i>
+                {{ video.total_comment }}
+            </span>
+            {% endif %}
+        </div>
+    </div>
+</a>
+{% endmacro %}
+
+
+{% macro render_pagination(videos, endpoint, extra_kwargs={}) %}
+{% if videos and videos.pages and videos.pages > 1 %}
+<nav aria-label="Pagination" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+    {% set base_btn = "inline-flex items-center justify-center min-w-[2.4rem] h-10 px-3 rounded-lg text-xs sm:text-sm font-bold border transition-all duration-200" %}
+    {% set idle_btn = "bg-white dark:bg-[#16161b] text-gray-800 dark:text-gray-200 border-gray-200 dark:border-white/15 hover:bg-[#830506] hover:text-white hover:border-[#830506]" %}
+    {% set active_btn = "bg-[#830506] text-white border-[#830506] shadow-md" %}
+
+    {% if videos.has_prev %}
+        {% set prev_href = url_for(endpoint, **extra_kwargs) if videos.prev_num == 1 else url_for(endpoint, page=videos.prev_num, **extra_kwargs) %}
+        <a href="{{ prev_href }}" aria-label="Previous page" class="{{ base_btn }} {{ idle_btn }}">
+            <i class="fa-solid fa-angle-left" aria-hidden="true"></i>
+        </a>
+    {% endif %}
+
+    {% if videos.pages <= 6 %}
+        {% for p in range(1, videos.pages + 1) %}
+            {% set p_href = url_for(endpoint, **extra_kwargs) if p == 1 else url_for(endpoint, page=p, **extra_kwargs) %}
+            <a href="{{ p_href }}"
+               {% if videos.page == p %}aria-current="page"{% endif %}
+               class="{{ base_btn }} {{ active_btn if videos.page == p else idle_btn }}">
+                {{ p }}
+            </a>
+        {% endfor %}
+    {% else %}
+        <a href="{{ url_for(endpoint, **extra_kwargs) }}"
+           {% if videos.page == 1 %}aria-current="page"{% endif %}
+           class="{{ base_btn }} {{ active_btn if videos.page == 1 else idle_btn }}">
+            1
+        </a>
+
+        {% if videos.page > 3 %}
+            <span class="px-2 text-xs font-bold text-gray-400 dark:text-gray-500" aria-hidden="true">&hellip;</span>
+        {% endif %}
+
+        {% for p in range(videos.page - 1, videos.page + 2) %}
+            {% if 1 < p < videos.pages %}
+                <a href="{{ url_for(endpoint, page=p, **extra_kwargs) }}"
+                   {% if videos.page == p %}aria-current="page"{% endif %}
+                   class="{{ base_btn }} {{ active_btn if videos.page == p else idle_btn }}">
+                    {{ p }}
+                </a>
+            {% endif %}
+        {% endfor %}
+
+        {% if videos.page < videos.pages - 2 %}
+            <span class="px-2 text-xs font-bold text-gray-400 dark:text-gray-500" aria-hidden="true">&hellip;</span>
+        {% endif %}
+
+        <a href="{{ url_for(endpoint, page=videos.pages, **extra_kwargs) }}"
+           {% if videos.page == videos.pages %}aria-current="page"{% endif %}
+           class="{{ base_btn }} {{ active_btn if videos.page == videos.pages else idle_btn }}">
+            {{ videos.pages }}
+        </a>
+    {% endif %}
+
+    {% if videos.has_next %}
+        <a href="{{ url_for(endpoint, page=videos.next_num, **extra_kwargs) }}" aria-label="Next page" class="{{ base_btn }} {{ idle_btn }}">
+            <i class="fa-solid fa-angle-right" aria-hidden="true"></i>
+        </a>
+    {% endif %}
+</nav>
+{% endif %}
+{% endmacro %}

@@ -8,20 +8,20 @@
     
     <div class="flex items-center gap-3 mb-6 px-2 lg:px-0">
         <div class="h-8 w-1.5 {{ 'bg-yellow-500' if is_gold else 'bg-[#830506]' }} rounded-full"></div>
-        <h2 class="text-xl md:text-2xl font-black text-gray-900 uppercase tracking-tighter italic">
-            <i class="fa-solid {{ icon }} {{ 'text-yellow-500' if is_gold else 'text-[#830506]' }} mr-2 text-lg"></i>
+        <h2 class="text-xl md:text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tighter italic">
+            <i class="fa-solid {{ icon }} {{ 'text-yellow-500' if is_gold else 'text-[#830506] dark:text-red-400' }} mr-2 text-lg" aria-hidden="true"></i>
             {{ title }}
         </h2>
-        <div class="h-[1px] flex-grow bg-gray-200 ml-4 rounded-full"></div>
+        <div class="h-[1px] flex-grow bg-gray-200 dark:bg-white/10 ml-4 rounded-full"></div>
     </div>
 
-    <button onclick="scrollSection('{{ section_id }}', -300)" 
-            class="hidden lg:flex absolute left-0 top-1/2 -translate-y-1/2 z-20 h-12 w-12 items-center justify-center rounded-full bg-white text-gray-700 border border-gray-200 opacity-0 group-hover:opacity-100 transition-all hover:bg-[#830506] hover:text-white hover:scale-110 -ml-5 shadow-xl cursor-pointer">
-        <i class="fa-solid fa-chevron-left"></i>
+    <button type="button" aria-label="Scroll {{ title }} left" onclick="scrollSection('{{ section_id }}', -300)" 
+            class="hidden lg:flex absolute left-0 top-1/2 -translate-y-1/2 z-20 h-11 w-11 items-center justify-center rounded-full bg-white/95 dark:bg-[#1e1e26]/95 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-white/15 opacity-85 hover:opacity-100 transition-all hover:bg-[#830506] hover:text-white hover:scale-105 -ml-4 shadow-xl cursor-pointer">
+        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
     </button>
-    <button onclick="scrollSection('{{ section_id }}', 300)" 
-            class="hidden lg:flex absolute right-0 top-1/2 -translate-y-1/2 z-20 h-12 w-12 items-center justify-center rounded-full bg-white text-gray-700 border border-gray-200 opacity-0 group-hover:opacity-100 transition-all hover:bg-[#830506] hover:text-white hover:scale-110 -mr-5 shadow-xl cursor-pointer">
-        <i class="fa-solid fa-chevron-right"></i>
+    <button type="button" aria-label="Scroll {{ title }} right" onclick="scrollSection('{{ section_id }}', 300)" 
+            class="hidden lg:flex absolute right-0 top-1/2 -translate-y-1/2 z-20 h-11 w-11 items-center justify-center rounded-full bg-white/95 dark:bg-[#1e1e26]/95 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-white/15 opacity-85 hover:opacity-100 transition-all hover:bg-[#830506] hover:text-white hover:scale-105 -mr-4 shadow-xl cursor-pointer">
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
     </button>
 
     <div id="{{ section_id }}_container" class="flex overflow-x-auto gap-4 pb-6 scrollbar-hide scroll-smooth px-2 snap-x">
