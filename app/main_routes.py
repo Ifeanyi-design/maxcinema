@@ -46,11 +46,106 @@ from .search import (
     video_search_filter,
 )
 
+from types import SimpleNamespace
+
 main_bp = Blueprint("main", __name__)
 
-# Simple in-memory cache for sidebar data (5 minute TTL)
-_sidebar_cache = {"data": None, "timestamp": 0}
-_SIDEBAR_CACHE_TTL = 300  # 5 minutes
+# Simple in-memory caches (5 min sidebar, 2 min comment badges)
+_sidebar_cache = {"data": None, "timestamp": 0.0}
+_SIDEBAR_CACHE_TTL = 300
+_comment_badge_cache = {"data": None, "timestamp": 0.0}
+_COMMENT_BADGE_CACHE_TTL = 120
+
+_BOT_UA_MARKERS = (
+    "googlebot", "bingbot", "slurp", "duckduckbot", "baiduspider", "yandex",
+    "ahrefsbot", "semrushbot", "applebot", "mj12bot", "dotbot", "petalbot",
+    "bytespider", "gptbot", "claudebot", "uptimerobot", "pingdom", "crawler",
+    "spider", "bot/",
+)
+
+
+def _use_runtime_cache() -> bool:
+    if current_app.config.get("TESTING"):
+        return bool(current_app.config.get("ENABLE_RUNTIME_CACHES", False))
+    return True
+
+
+def clear_runtime_caches() -> None:
+    _sidebar_cache["data"] = None
+    _sidebar_cache["timestamp"] = 0.0
+    _comment_badge_cache["data"] = None
+    _comment_badge_cache["timestamp"] = 0.0
+
+
+def invalidate_comment_badge_cache() -> None:
+    _comment_badge_cache["data"] = None
+    _comment_badge_cache["timestamp"] = 0.0
+
+
+def _is_crawler_request() -> bool:
+    ua = (request.headers.get("User-Agent") or "").lower()
+    if not ua:
+        return False
+    return any(marker in ua for marker in _BOT_UA_MARKERS)
+
+
+def get_rating_breakdown(video_id: int) -> dict:
+    """Return {1: count, ..., 5: count} in a single grouped SQL query."""
+    breakdown = {i: 0 for i in range(1, 6)}
+    rows = (
+        db.session.query(Rating.rating, func.count(Rating.id))
+        .filter(Rating.video_id == video_id)
+        .group_by(Rating.rating)
+        .all()
+    )
+    for rating_val, cnt in rows:
+        try:
+            key = int(rating_val)
+        except (TypeError, ValueError):
+            continue
+        if 1 <= key <= 5:
+            breakdown[key] = int(cnt or 0)
+    return breakdown
+
+
+def _snapshot_video_for_sidebar(video) -> SimpleNamespace:
+    series_snap = None
+    if video.type == "series" and getattr(video, "series", None):
+        season_snaps = []
+        for s in (video.series.seasons or []):
+            ep_snaps = [
+                SimpleNamespace(episode_number=ep.episode_number)
+                for ep in (s.episodes or [])
+            ]
+            season_snaps.append(
+                SimpleNamespace(season_number=s.season_number, episodes=ep_snaps)
+            )
+        series_snap = SimpleNamespace(seasons=season_snaps)
+    return SimpleNamespace(
+        id=video.id,
+        name=video.name,
+        slug=video.slug,
+        type=video.type,
+        image=video.image,
+        year_produced=video.year_produced,
+        rating=video.rating,
+        views=video.views,
+        updated_at=video.updated_at,
+        date_added=video.date_added,
+        series=series_snap,
+    )
+
+
+def _snapshot_trailer_for_sidebar(trailer) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=trailer.id,
+        name=trailer.name,
+        slug=trailer.slug,
+        image=trailer.image,
+        views=trailer.views,
+        updated_at=getattr(trailer, "updated_at", None),
+        date_added=trailer.date_added,
+    )
 
 
 def rank_social_videos(social_videos):
@@ -108,24 +203,41 @@ def admin_required(f):
 
 def get_sidebar_data_safe():
     now = time.time()
-    if _sidebar_cache["data"] and (now - _sidebar_cache["timestamp"]) < _SIDEBAR_CACHE_TTL:
+    use_cache = _use_runtime_cache()
+    if use_cache and _sidebar_cache["data"] and (now - _sidebar_cache["timestamp"]) < _SIDEBAR_CACHE_TTL:
         return _sidebar_cache["data"]
     try:
-        series_trend = AllVideo.query.filter_by(
-            trending=True, type="series", active=True
-        ).order_by(AllVideo.views.desc()).limit(6).all()
+        series_rows = (
+            AllVideo.query
+            .options(
+                defer(AllVideo.video_qualities),
+                joinedload(AllVideo.series)
+                .joinedload(Series.seasons)
+                .joinedload(Season.episodes),
+            )
+            .filter_by(trending=True, type="series", active=True)
+            .order_by(AllVideo.views.desc())
+            .limit(6)
+            .all()
+        )
+        movie_rows = (
+            AllVideo.query
+            .options(defer(AllVideo.video_qualities))
+            .filter_by(trending=True, type="movie", active=True)
+            .order_by(AllVideo.views.desc())
+            .limit(6)
+            .all()
+        )
+        trailer_rows = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
 
-        movie_trend = AllVideo.query.filter_by(
-            trending=True, type="movie", active=True
-        ).order_by(AllVideo.views.desc()).limit(6).all()
-
-        trending_trailers = Trailer.query.order_by(
-            Trailer.views.desc()
-        ).limit(5).all()
-
-        result = series_trend, movie_trend, trending_trailers
-        _sidebar_cache["data"] = result
-        _sidebar_cache["timestamp"] = now
+        result = (
+            [_snapshot_video_for_sidebar(v) for v in series_rows],
+            [_snapshot_video_for_sidebar(v) for v in movie_rows],
+            [_snapshot_trailer_for_sidebar(t) for t in trailer_rows],
+        )
+        if use_cache:
+            _sidebar_cache["data"] = result
+            _sidebar_cache["timestamp"] = now
         return result
     except Exception as e:
         db.session.rollback()
@@ -261,8 +373,13 @@ def build_comment_badges():
     """
     Build badge map keyed by normalized identity (email first, fallback to name).
     Uses both volume and recency to rank active commenters.
-    Single query with CASE for recent count to avoid N+1.
+    Single query with CASE for recent count to avoid N+1, cached briefly in memory.
     """
+    now = time.time()
+    use_cache = _use_runtime_cache()
+    if use_cache and _comment_badge_cache["data"] is not None and (now - _comment_badge_cache["timestamp"]) < _COMMENT_BADGE_CACHE_TTL:
+        return _comment_badge_cache["data"]
+
     three_months_ago = datetime.utcnow() - timedelta(days=90)
     rows = (
         db.session.query(
@@ -289,6 +406,10 @@ def build_comment_badges():
         badge = _comment_badge_for_score(score)
         if badge:
             badge_map[identity] = badge
+
+    if use_cache:
+        _comment_badge_cache["data"] = badge_map
+        _comment_badge_cache["timestamp"] = now
     return badge_map
 
 
@@ -403,9 +524,7 @@ def index(page=1):
     per_page = 24
     today = (datetime.utcnow() + timedelta(hours=1)).date()  # Africa/Lagos
     features = AllVideo.query.filter_by(featured=True, active=True).order_by(AllVideo.date_added.desc()).limit(8).all()
-    series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    movie_trend = AllVideo.query.filter_by(trending=True, type="movie", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
     top_rated_movies = AllVideo.query.filter(AllVideo.num_votes > 0, AllVideo.active == True)\
                                   .order_by(desc(AllVideo.rating))\
                                   .limit(10).all()
@@ -427,6 +546,11 @@ def index(page=1):
     )
     upcoming_episode_rows = (
         Episode.query
+        .options(
+            joinedload(Episode.season)
+            .joinedload(Season.series)
+            .joinedload(Series.all_video)
+        )
         .join(Season, Episode.season_id == Season.id)
         .join(Series, Season.series_id == Series.id)
         .join(AllVideo, Series.all_video_id == AllVideo.id)
@@ -536,6 +660,7 @@ def index(page=1):
     if video_ids:
         videos = {
             v.all_video_id: v for v in Movie.query
+            .options(joinedload(Movie.all_video))
             .join(AllVideo)
             .filter(Movie.all_video_id.in_(video_ids), AllVideo.active == True)
             .all()
@@ -545,6 +670,11 @@ def index(page=1):
     if episode_ids:
         episodes = {
             e.id: e for e in Episode.query
+            .options(
+                joinedload(Episode.season)
+                .joinedload(Season.series)
+                .joinedload(Series.all_video)
+            )
             .join(Season).join(Series).join(AllVideo)
             .filter(Episode.id.in_(episode_ids), AllVideo.active == True)
             .all()
@@ -616,6 +746,11 @@ def release_calendar():
         )
         episode_rows = (
             Episode.query
+            .options(
+                joinedload(Episode.season)
+                .joinedload(Season.series)
+                .joinedload(Series.all_video)
+            )
             .join(Season, Episode.season_id == Season.id)
             .join(Series, Season.series_id == Series.id)
             .join(AllVideo, Series.all_video_id == AllVideo.id)
@@ -670,9 +805,7 @@ def release_calendar():
     current_month_items = _calendar_items_between(start_month, next_month)
     next_month_items = _calendar_items_between(next_month, after_next_month)
 
-    series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    movie_trend = AllVideo.query.filter_by(trending=True, type="movie", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
 
     return render_template(
         "release_calendar.html",
@@ -696,9 +829,7 @@ def release_calendar():
 def featured(page=1):
     per_page = 24
     feature = True
-    series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    movie_trend = AllVideo.query.filter_by(trending=True, type="movie", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
     featured_videos = AllVideo.query.filter_by(featured=True, active=True).order_by(AllVideo.date_added.desc()).paginate(page=page, per_page=per_page)
     seo = build_collection_seo(
         title="Featured Movies & TV Series",
@@ -720,27 +851,28 @@ def search_result(page=1):
         flash("Please enter a search term", "warning")
         return redirect(url_for("main.index"))
     
-    try:
-        # 1. Normalize query (convert to lowercase so "Batman" == "batman")
-        clean_term = query.lower()[:100] # Limit to 100 chars to match DB column size
+    if not _is_crawler_request():
+        try:
+            # 1. Normalize query (convert to lowercase so "Batman" == "batman")
+            clean_term = query.lower()[:100] # Limit to 100 chars to match DB column size
 
-        # 2. Check if term exists in DB
-        existing_search = SearchTerm.query.filter_by(term=clean_term).first()
-        
-        if existing_search:
-            # If exists, just add +1 to count and update time
-            existing_search.count += 1
-            existing_search.last_searched = datetime.utcnow()
-        else:
-            # If new, create it
-            new_search = SearchTerm(term=clean_term, count=1)
-            db.session.add(new_search)
-        
-        db.session.commit()
-    except Exception as e:
-        # 3. Safety Net: If logging fails, ROLLBACK so the user still sees their results
-        db.session.rollback()
-        print(f"Error logging search term: {e}")
+            # 2. Check if term exists in DB
+            existing_search = SearchTerm.query.filter_by(term=clean_term).first()
+            
+            if existing_search:
+                # If exists, just add +1 to count and update time
+                existing_search.count += 1
+                existing_search.last_searched = datetime.utcnow()
+            else:
+                # If new, create it
+                new_search = SearchTerm(term=clean_term, count=1)
+                db.session.add(new_search)
+            
+            db.session.commit()
+        except Exception as e:
+            # 3. Safety Net: If logging fails, ROLLBACK so the user still sees their results
+            db.session.rollback()
+            print(f"Error logging search term: {e}")
 
     search_filter = video_search_filter(query)
     if search_filter is None:
@@ -752,9 +884,7 @@ def search_result(page=1):
             *order_clauses
         ).paginate(page=page, per_page=per_page, error_out=False)
     )
-    series_trend = AllVideo.query.filter_by(trending=True, type="series").order_by(AllVideo.date_added.desc()).limit(6).all()
-    movie_trend = AllVideo.query.filter_by(trending=True, type="movie").order_by(AllVideo.date_added.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
     searches = True
 
     # Contextual social CTA — match by query keywords in title/tags/description
@@ -782,23 +912,17 @@ def search_result(page=1):
 
 @main_bp.route("/contact_us")
 def contact_us():
-    series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    movie_trend = AllVideo.query.filter_by(trending=True, type="movie", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
     return render_template("contact_us.html", trending_series=series_trend, trending_movie=movie_trend, trending_trailers=trending_trailers, seo=build_page_seo(title="Contact MaxCinema", description="Contact the MaxCinema team for support, feedback, and enquiries.", canonical_path=url_for("main.contact_us"), keywords=["contact", "support"]))
 
 @main_bp.route("/privacy_policy")
 def privacy():
-    series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    movie_trend = AllVideo.query.filter_by(trending=True, type="movie", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
     return render_template("privacy_policy.html", trending_series=series_trend, trending_movie=movie_trend, trending_trailers=trending_trailers, seo=build_page_seo(title="MaxCinema Privacy Policy", description="Read the MaxCinema privacy policy and learn how site information is handled.", canonical_path=url_for("main.privacy"), keywords=["privacy policy"]))
 
 @main_bp.route("/dcma")
 def dcma():
-    series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    movie_trend = AllVideo.query.filter_by(trending=True, type="movie", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
     return render_template("dcma.html", trending_series=series_trend, trending_movie=movie_trend, trending_trailers=trending_trailers, seo=build_page_seo(title="MaxCinema DMCA Takedown", description="Submit or review copyright takedown information for MaxCinema.", canonical_path=url_for("main.dcma"), keywords=["DMCA", "copyright takedown"]))
 
 
@@ -972,10 +1096,8 @@ def genre(genre_type, contain="movie", page=1):
                 .paginate(page=page, per_page=per_page)
             )
 
-    # --- Sidebar Data (Unchanged) ---
-    series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    movie_trend = AllVideo.query.filter_by(trending=True, type="movie", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
+    # --- Sidebar Data (Cached) ---
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
     
     seo = build_collection_seo(
         title=f"{genre.name} {'Movies' if contain == 'movie' else 'Movies & TV Series'}",
@@ -1057,23 +1179,30 @@ def movie_details(det, name, id):
         .order_by(Comment.date_added.desc())
         .first())
     comment_badges = build_comment_badges()
-    series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    movie_trend = AllVideo.query.filter_by(trending=True, type="movie", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
-    genre_ids=[g.id for g in movie.genres]
-    suggested = AllVideo.query.options(defer(AllVideo.video_qualities)).join(AllVideo.genres).filter(Genre.id.in_(genre_ids), AllVideo.id != id, AllVideo.active == True).distinct().limit(12).all()
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
+    genre_ids = [g.id for g in movie.genres]
+    suggested = (
+        AllVideo.query.options(defer(AllVideo.video_qualities))
+        .join(AllVideo.genres)
+        .filter(Genre.id.in_(genre_ids), AllVideo.id != id, AllVideo.active == True)
+        .distinct()
+        .limit(12)
+        .all()
+    ) if genre_ids else []
 
-    # Optional: prepare breakdown for template
-    breakdown = {i: db.session.query(func.count(Rating.id))
-                     .filter(Rating.video_id==movie.id, Rating.rating==i)
-                     .scalar() for i in range(1,6)}
+    breakdown = get_rating_breakdown(movie.id)
 
-    more_needed=0
-    if len(suggested) < 12:
-        more_needed = 12 - len(suggested)
-
-    extra = AllVideo.query.filter(AllVideo.id!=id, ~AllVideo.id.in_([m.id for m in suggested]), AllVideo.active == True).order_by(func.random()).limit(more_needed).all()
-    suggested.extend(extra)
+    more_needed = max(0, 12 - len(suggested))
+    if more_needed > 0:
+        extra = (
+            AllVideo.query
+            .options(defer(AllVideo.video_qualities))
+            .filter(AllVideo.id != id, ~AllVideo.id.in_([m.id for m in suggested]), AllVideo.active == True)
+            .order_by(func.random())
+            .limit(more_needed)
+            .all()
+        )
+        suggested.extend(extra)
 
     # Social videos linked to this movie
     social_videos = SocialVideo.query.filter(
@@ -1081,22 +1210,23 @@ def movie_details(det, name, id):
         SocialVideo.all_videos.any(AllVideo.id == id)
     ).order_by(SocialVideo.sort_order.asc()).all()
 
-    try:
-        # 1. Safety Valve: Clear any pending/accidental changes so we don't save garbage
-        db.session.rollback()
+    if not _is_crawler_request():
+        try:
+            # 1. Safety Valve: Clear any pending/accidental changes so we don't save garbage
+            db.session.rollback()
 
-        # 2. Atomic Update: Increase view count directly in DB
-        # This is fast and DOES NOT trigger the 'updated_at' timestamp change
-        AllVideo.query.filter_by(id=id).update({'views': AllVideo.views + 1})
+            # 2. Atomic Update: Increase view count directly in DB
+            # This is fast and DOES NOT trigger the 'updated_at' timestamp change
+            AllVideo.query.filter_by(id=id).update({'views': AllVideo.views + 1})
 
-        # 3. Save only this specific change
-        db.session.commit()
-        
-    except Exception as e:
-        # If the view count fails for some reason, just ignore it.
-        # Don't crash the whole page just because a counter failed.
-        db.session.rollback()
-        print(f"Error updating view count: {e}")
+            # 3. Save only this specific change
+            db.session.commit()
+            
+        except Exception as e:
+            # If the view count fails for some reason, just ignore it.
+            # Don't crash the whole page just because a counter failed.
+            db.session.rollback()
+            print(f"Error updating view count: {e}")
 
     return render_template("movie.html", num_comment=num_comment, comments=comments, pinned_admin_comment=pinned_admin_comment, id=id, det=det, breakdown=breakdown, suggested=suggested, video=movie, trending_series=series_trend, trending_movie=movie_trend, trending_trailers=trending_trailers, comment_badges=comment_badges, social_videos=social_videos, follow_links=social_follow_links(), seo=build_video_seo(movie))
 
@@ -1192,14 +1322,6 @@ def series_details(det, name, season, episode, id):
         else None
     )
 
-    try:
-        if current_episode:
-            current_episode.views = (current_episode.views or 0) + 1
-            db.session.commit()
-    except Exception as e:
-        db.session.rollback()
-        print(f"Error updating episode views: {e}")
-
     num_comment = Comment.query.filter_by(
         video_id=series.id,
         parent_id=None
@@ -1211,39 +1333,40 @@ def series_details(det, name, season, episode, id):
         .order_by(Comment.date_added.desc())
         .first())
     comment_badges = build_comment_badges()
-    series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    movie_trend = AllVideo.query.filter_by(trending=True, type="movie", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
-    genre_ids=[g.id for g in series.genres]
-    suggested = AllVideo.query.options(defer(AllVideo.video_qualities)).join(AllVideo.genres).filter(Genre.id.in_(genre_ids), AllVideo.id != id, AllVideo.type=="series", AllVideo.active == True).distinct().limit(12).all()
-    # Optional: prepare breakdown for template
-    breakdown = {i: db.session.query(func.count(Rating.id))
-                     .filter(Rating.video_id==series.id, Rating.rating==i)
-                     .scalar() for i in range(1,6)}
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
+    genre_ids = [g.id for g in series.genres]
+    suggested = (
+        AllVideo.query.options(defer(AllVideo.video_qualities))
+        .join(AllVideo.genres)
+        .filter(Genre.id.in_(genre_ids), AllVideo.id != id, AllVideo.type == "series", AllVideo.active == True)
+        .distinct()
+        .limit(12)
+        .all()
+    ) if genre_ids else []
+    breakdown = get_rating_breakdown(series.id)
 
-    more_needed=0
-    if len(suggested) < 12:
-        more_needed = 12 - len(suggested)
+    more_needed = max(0, 12 - len(suggested))
+    if more_needed > 0:
+        extra = (
+            AllVideo.query
+            .options(defer(AllVideo.video_qualities))
+            .filter(AllVideo.id != id, ~AllVideo.id.in_([m.id for m in suggested]), AllVideo.active == True)
+            .order_by(func.random())
+            .limit(more_needed)
+            .all()
+        )
+        suggested.extend(extra)
 
-    extra = AllVideo.query.filter(AllVideo.id!=id, ~AllVideo.id.in_([m.id for m in suggested]), AllVideo.active == True).order_by(func.random()).limit(more_needed).all()
-    suggested.extend(extra)
-    
-    try:
-        # 1. Safety Valve: Clear any pending/accidental changes so we don't save garbage
-        db.session.rollback()
-
-        # 2. Atomic Update: Increase view count directly in DB
-        # This is fast and DOES NOT trigger the 'updated_at' timestamp change
-        AllVideo.query.filter_by(id=id).update({'views': AllVideo.views + 1})
-
-        # 3. Save only this specific change
-        db.session.commit()
-        
-    except Exception as e:
-        # If the view count fails for some reason, just ignore it.
-        # Don't crash the whole page just because a counter failed.
-        db.session.rollback()
-        print(f"Error updating view count: {e}")
+    if not _is_crawler_request():
+        try:
+            db.session.rollback()
+            AllVideo.query.filter_by(id=id).update({'views': func.coalesce(AllVideo.views, 0) + 1})
+            if current_episode:
+                Episode.query.filter_by(id=current_episode.id).update({'views': func.coalesce(Episode.views, 0) + 1})
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            print(f"Error updating view count: {e}")
 
     return render_template("movie.html", num_comment=num_comment, current_season=current_season, current_episode=current_episode, previous_episode=previous_episode, next_episode=next_episode, previous_season=previous_season, next_season=next_season, comments=comments, pinned_admin_comment=pinned_admin_comment, season=int(season), seasons=seasons, breakdown=breakdown, episode=episode, det=det, suggested=suggested, video=series, trending_series=series_trend, trending_movie=movie_trend, trending_trailers=trending_trailers, comment_badges=comment_badges, seo=build_video_seo(series, season=current_season, episode=current_episode))
 
@@ -1347,10 +1470,8 @@ def movie_download_page(slug):
             if current_episode:
                 episode = current_episode.episode_number
 
-    # Sidebar data
-    series_trend     = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    movie_trend      = AllVideo.query.filter_by(trending=True, type="movie",  active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
+    # Sidebar data (cached)
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
 
     # Related content - Phase 2: 12 items for better pages/session
     genre_ids = [g.id for g in video.genres]
@@ -1885,16 +2006,15 @@ def rate_video(video_id):
     ip_address = request.remote_addr or "0.0.0.0"
 
     if request.method == 'GET':
-        avg = db.session.query(func.avg(Rating.rating)).filter(Rating.video_id == video.id).scalar() or 0
-        count = db.session.query(func.count(Rating.id)).filter(Rating.video_id == video.id).scalar() or 0
-        breakdown = {}
-        for i in range(1, 6):
-            breakdown[i] = db.session.query(func.count(Rating.id)).filter(
-                Rating.video_id == video.id, Rating.rating == i
-            ).scalar()
+        avg, count = (
+            db.session.query(func.avg(Rating.rating), func.count(Rating.id))
+            .filter(Rating.video_id == video.id)
+            .first()
+        )
+        breakdown = get_rating_breakdown(video.id)
         return jsonify({
-            'average_rating': round(float(avg), 2),
-            'num_votes': count,
+            'average_rating': round(float(avg or 0), 2),
+            'num_votes': int(count or 0),
             'breakdown': breakdown
         })
 
@@ -1914,18 +2034,18 @@ def rate_video(video_id):
 
     db.session.commit()
 
-    # Recalculate average rating
-    avg = db.session.query(func.avg(Rating.rating)).filter(Rating.video_id == video.id).scalar()
-    count = db.session.query(func.count(Rating.id)).filter(Rating.video_id == video.id).scalar()
+    # Recalculate average rating in a single aggregate query
+    avg, count = (
+        db.session.query(func.avg(Rating.rating), func.count(Rating.id))
+        .filter(Rating.video_id == video.id)
+        .first()
+    )
 
-    video.rating = round(avg, 2)
-    video.num_votes = count
+    video.rating = round(float(avg or 0), 2)
+    video.num_votes = int(count or 0)
     db.session.commit()
 
-    # Rating breakdown
-    breakdown = {}
-    for i in range(1, 6):
-        breakdown[i] = db.session.query(func.count(Rating.id)).filter(Rating.video_id == video.id, Rating.rating == i).scalar()
+    breakdown = get_rating_breakdown(video.id)
 
     return jsonify({
         'average_rating': video.rating,
@@ -2028,6 +2148,7 @@ def add_comment(video_id, type="video"):
         db.session.add(comment)
         db.session.add(video_obj) # Ensure video update is tracked
         db.session.commit()
+        invalidate_comment_badge_cache()
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -2091,6 +2212,7 @@ def reply_comment(video_id, type="video"):
     try:
         db.session.add(reply)
         db.session.commit()
+        invalidate_comment_badge_cache()
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -2487,9 +2609,7 @@ from sqlalchemy import text  # Ensure this is imported at the top
 
 @main_bp.route('/learn-tech')
 def learn_tech():
-    series_trend = AllVideo.query.filter_by(trending=True, type="series", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    movie_trend = AllVideo.query.filter_by(trending=True, type="movie", active=True).order_by(AllVideo.views.desc()).limit(6).all()
-    trending_trailers = Trailer.query.order_by(Trailer.views.desc()).limit(5).all()
+    series_trend, movie_trend, trending_trailers = get_sidebar_data_safe()
     return render_template("learn_tech.html", trending_series=series_trend, trending_movie=movie_trend, trending_trailers=trending_trailers)
 
 @main_bp.route('/api/leads/submit', methods=['POST'])

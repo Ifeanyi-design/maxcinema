@@ -75,7 +75,7 @@ def recent_video_update(mapper, connection, target):
     state = inspect(target)
     
     # 2. Define columns to IGNORE (don't bump to top if these change)
-    ignored_columns = ['views', 'downloads', 'num_votes', 'rating', 'total_comment']
+    ignored_columns = ['views', 'downloads', 'num_votes', 'rating', 'total_comment', 'updated_at']
     
     # 3. Check if any RELEVANT column changed
     relevant_change = False
@@ -171,7 +171,7 @@ def recent_episode_update(mapper, connection, target):
     state = inspect(target)
 
     # 2. Define columns to IGNORE
-    ignored_columns = ['views', 'downloads']
+    ignored_columns = ['views', 'downloads', 'updated_at']
 
     # 3. Check for relevant changes
     relevant_change = False

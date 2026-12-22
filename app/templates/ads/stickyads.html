@@ -1,46 +1,71 @@
-{% if ad_slot_enabled('sticky_footer', 'sticky') %}
+{% set has_sticky_desktop = ads and ads.sticky_desktop and ads.sticky_desktop.key and ads.sticky_desktop.script_url %}
+{% set has_sticky_mobile = ads and ads.sticky_mobile and ads.sticky_mobile.key and ads.sticky_mobile.script_url %}
+{% if ad_slot_enabled('sticky_footer', 'sticky') and (has_sticky_desktop or has_sticky_mobile) %}
 <div id="sticky-footer" class="fixed bottom-0 left-0 w-full bg-white border-t border-gray-300 shadow-[0_-2px_10px_rgba(0,0,0,0.1)] z-50 text-center pb-1" data-ad-slot="sticky_footer">
-    
-    <button onclick="document.getElementById('sticky-footer').style.display='none'" class="absolute -top-6 right-2 bg-gray-800 text-white text-xs px-2 py-1 rounded-t-md font-bold uppercase tracking-wide cursor-pointer hover:bg-red-600">
+    <button type="button" onclick="var f=document.getElementById('sticky-footer');if(f)f.style.display='none';var s=document.getElementById('sticky-footer-spacer');if(s)s.style.display='none';" class="absolute -top-6 right-2 bg-gray-800 text-white text-xs px-2 py-1 rounded-t-md font-bold uppercase tracking-wide cursor-pointer hover:bg-red-600" aria-label="Close sticky advertisement">
         Close X
     </button>
 
-    <div class="hidden md:block py-2">
-        <div class="inline-block">
-            {% if ads.sticky_desktop and ads.sticky_desktop.key %}
-                <script type="text/javascript">
-                    atOptions = {
-                        'key' : '{{ ads.sticky_desktop.key }}',
-                        'format' : 'iframe',
-                        'height' : 90,
-                        'width' : 728,
-                        'params' : {}
-                    };
-                </script>
-                <script src="{{ ads.sticky_desktop.script_url }}"></script>
-            {% endif %}
-        </div>
+    <div class="w-full flex justify-center items-center py-2 min-h-[50px] md:min-h-[90px]" data-ad-unit="sticky">
+      <script>
+        (function () {
+          var scriptEl = document.currentScript;
+          var container = scriptEl && scriptEl.parentElement;
+          if (!container) return;
+
+          var isDesktop = window.matchMedia && window.matchMedia('(min-width: 768px)').matches;
+          var desktopCfg = {{ ({
+            'key': ads.sticky_desktop.key,
+            'format': ads.sticky_desktop.format or 'iframe',
+            'height': ads.sticky_desktop.height or 90,
+            'width': ads.sticky_desktop.width or 728,
+            'scriptUrl': ads.sticky_desktop.script_url
+          } if has_sticky_desktop else none)|tojson }};
+          var mobileCfg = {{ ({
+            'key': ads.sticky_mobile.key,
+            'format': ads.sticky_mobile.format or 'iframe',
+            'height': ads.sticky_mobile.height or 50,
+            'width': ads.sticky_mobile.width or 320,
+            'scriptUrl': ads.sticky_mobile.script_url
+          } if has_sticky_mobile else none)|tojson }};
+
+          var chosen = isDesktop ? desktopCfg : mobileCfg;
+          if (!chosen || !chosen.key || !chosen.scriptUrl) {
+            var footer = document.getElementById('sticky-footer');
+            var spacer = document.getElementById('sticky-footer-spacer');
+            if (footer) footer.style.display = 'none';
+            if (spacer) spacer.style.display = 'none';
+            return;
+          }
+
+          window.__mcAdQueue = window.__mcAdQueue || { pending: [], running: false };
+          var q = window.__mcAdQueue;
+          var runNext = function () {
+            if (q.running || !q.pending.length) return;
+            q.running = true;
+            var job = q.pending.shift();
+            window.atOptions = {
+              key: job.cfg.key,
+              format: job.cfg.format,
+              height: job.cfg.height,
+              width: job.cfg.width,
+              params: {}
+            };
+            var s = document.createElement('script');
+            s.src = job.cfg.scriptUrl;
+            s.async = false;
+            var done = function () { q.running = false; runNext(); };
+            s.onload = done;
+            s.onerror = done;
+            job.target.appendChild(s);
+          };
+
+          q.pending.push({ target: container, cfg: chosen });
+          runNext();
+        })();
+      </script>
     </div>
-
-    <div class="block md:hidden py-2">
-        <div class="inline-block">
-            {% if ads.sticky_mobile and ads.sticky_mobile.key %}
-                <script type="text/javascript">
-                    atOptions = {
-                        'key' : '{{ ads.sticky_mobile.key }}',
-                        'format' : 'iframe',
-                        'height' : 50,
-                        'width' : 320,
-                        'params' : {}
-                    };
-                </script>
-                <script src="{{ ads.sticky_mobile.script_url }}"></script>
-            {% endif %}
-
-        </div>
-    </div>
-
 </div>
 
-<div class="h-[100px] md:h-[120px]"></div>
+<div id="sticky-footer-spacer" class="h-[72px] md:h-[112px]"></div>
 {% endif %}

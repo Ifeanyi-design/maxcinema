@@ -62,6 +62,7 @@
   document.addEventListener('click', function (e) {
     var trigger = e.target.closest('.smartlink-trigger');
     if (!trigger) return;
+    if (trigger.tagName === 'A' && trigger.getAttribute('href') === smartlinkUrl) return;
 
     // Let the element's default href navigate normally (download mirror link)
     // but also open the smartlink in a new tab as a revenue action
