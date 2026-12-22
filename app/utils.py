@@ -30,14 +30,18 @@ class ImportResult:
     status plus a human summary of what actually happened.
     """
 
-    __slots__ = ("status", "message", "created", "updated", "skipped")
+    __slots__ = ("status", "message", "created", "updated", "skipped", "video_id", "video_slug", "video_type", "video_name")
 
-    def __init__(self, status, message, created=None, updated=0, skipped=None):
+    def __init__(self, status, message, created=None, updated=0, skipped=None, video_id=None, video_slug=None, video_type=None, video_name=None):
         self.status = status  # 'success' | 'warning' | 'error'
         self.message = message
         self.created = created or {}
         self.updated = updated
         self.skipped = skipped or []
+        self.video_id = video_id
+        self.video_slug = video_slug
+        self.video_type = video_type
+        self.video_name = video_name
 
     def __str__(self):
         return self.message
@@ -281,7 +285,7 @@ class ContentImporter:
         return genre_objs
 
     # --- IMPORT MOVIE ---
-    def import_movie(self, tmdb_id):
+    def import_movie(self, tmdb_id, active=True):
         print(f"🔍 SEARCHING MOVIE ID: {tmdb_id}")
         if not tmdb.api_key:
             return ImportResult("error", "TMDB_API_KEY is not set in the environment variables.")
@@ -302,6 +306,10 @@ class ContentImporter:
                 return ImportResult(
                     "warning",
                     f"Movie '{m.title}' is already in the library (matched by {matched_by}) — nothing imported.",
+                    video_id=existing_video.id,
+                    video_slug=existing_video.slug,
+                    video_type=existing_video.type,
+                    video_name=existing_video.name,
                 )
 
             country_name = ""
@@ -321,7 +329,7 @@ class ContentImporter:
                 year_produced=self._get_year(m.release_date),
                 released_date=movie_release_date,
                 rating=m.vote_average,
-                active=True,
+                active=bool(active),
                 coming_soon=movie_is_upcoming,
                 star_cast=self._get_cast(m),
                 length=self._get_runtime(getattr(m, 'runtime', 0)),
@@ -340,11 +348,16 @@ class ContentImporter:
 
             self._submit_indexnow([video])
 
+            mode_label = "published content" if video.active else "an inactive draft"
             print(f"✅ SUCCESS: Imported {m.title}")
             return ImportResult(
                 "success",
-                f"Imported movie '{m.title}' (TMDB {tmdb_id}) as published content"
+                f"Imported movie '{m.title}' (TMDB {tmdb_id}) as {mode_label}"
                 + (" marked Coming Soon because its release date is in the future." if movie_is_upcoming else "."),
+                video_id=video.id,
+                video_slug=video.slug,
+                video_type=video.type,
+                video_name=video.name,
             )
         except Exception as e:
             db.session.rollback()
@@ -353,7 +366,7 @@ class ContentImporter:
             return ImportResult("error", f"Database error while importing movie: {e}")
 
     # --- IMPORT SERIES ---
-    def import_series(self, tmdb_id, season_input=None, episode_input=None):
+    def import_series(self, tmdb_id, season_input=None, episode_input=None, active=True):
         print(f"🔍 SEARCHING SERIES ID: {tmdb_id}")
         if not tmdb.api_key:
             return ImportResult("error", "TMDB_API_KEY is not set in the environment variables.")
@@ -415,7 +428,7 @@ class ContentImporter:
                     year_produced=self._get_year(s.first_air_date),
                     released_date=series_first_air_date,
                     rating=s.vote_average,
-                    active=True,
+                    active=bool(active),
                     coming_soon=series_is_upcoming,
                     star_cast=self._get_cast(s),
                     length=self._get_runtime(run_time),
@@ -717,6 +730,10 @@ class ContentImporter:
                 created={"seasons": seasons_created, "episodes": episodes_created},
                 updated=episodes_refreshed,
                 skipped=not_on_tmdb + skipped,
+                video_id=video.id,
+                video_slug=video.slug,
+                video_type=video.type,
+                video_name=video.name,
             )
 
         # Nothing changed. Say so plainly instead of claiming success.
@@ -726,7 +743,15 @@ class ContentImporter:
         )
         if notes:
             message += " Note: " + " | ".join(notes) + "."
-        return ImportResult("warning", message, skipped=not_on_tmdb + skipped)
+        return ImportResult(
+            "warning",
+            message,
+            skipped=not_on_tmdb + skipped,
+            video_id=video.id,
+            video_slug=video.slug,
+            video_type=video.type,
+            video_name=video.name,
+        )
 
     # --- SEO ---
     def _submit_indexnow(self, videos):

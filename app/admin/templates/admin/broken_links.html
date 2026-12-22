@@ -1,0 +1,136 @@
+{% extends "admin/base.html" %}
+{% block content %}
+<div class="flex h-screen overflow-hidden">
+    {% include 'admin/sidebar.html' %}
+    <div class="flex-1 p-4 md:p-8 pt-[70px] overflow-y-auto">
+        <div class="max-w-7xl mx-auto">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-black text-white">Broken Link Reports</h1>
+                    <p class="text-xs md:text-sm text-gray-400 mt-1">Visitor-reported dead downloads or broken stream links, sorted by report count.</p>
+                </div>
+                <a href="{{ url_for('admin.view_incomplete_content') }}" class="admin-btn admin-btn-neutral">
+                    Missing Links Audit →
+                </a>
+            </div>
+
+            <div class="flex flex-wrap gap-2 mb-6">
+                <a href="{{ url_for('admin.view_broken_links', status='open') }}"
+                   class="px-3.5 py-2 rounded-lg text-xs font-bold transition {{ 'bg-red-600 text-white' if status_filter == 'open' else 'bg-gray-800 text-gray-300 hover:bg-gray-700' }}">
+                    Open ({{ counts.get('open', 0) }})
+                </a>
+                <a href="{{ url_for('admin.view_broken_links', status='resolved') }}"
+                   class="px-3.5 py-2 rounded-lg text-xs font-bold transition {{ 'bg-emerald-600 text-white' if status_filter == 'resolved' else 'bg-gray-800 text-gray-300 hover:bg-gray-700' }}">
+                    Resolved ({{ counts.get('resolved', 0) }})
+                </a>
+                <a href="{{ url_for('admin.view_broken_links', status='dismissed') }}"
+                   class="px-3.5 py-2 rounded-lg text-xs font-bold transition {{ 'bg-gray-600 text-white' if status_filter == 'dismissed' else 'bg-gray-800 text-gray-300 hover:bg-gray-700' }}">
+                    Dismissed ({{ counts.get('dismissed', 0) }})
+                </a>
+                <a href="{{ url_for('admin.view_broken_links', status='all') }}"
+                   class="px-3.5 py-2 rounded-lg text-xs font-bold transition {{ 'bg-amber-500 text-gray-950' if status_filter == 'all' else 'bg-gray-800 text-gray-300 hover:bg-gray-700' }}">
+                    All ({{ counts.get('all', 0) }})
+                </a>
+            </div>
+
+            <div class="overflow-x-auto bg-gray-900 border border-gray-800 shadow-lg rounded-xl">
+                <table class="min-w-full text-sm text-left">
+                    <thead class="bg-gray-800 text-xs font-bold text-gray-400 uppercase tracking-wider">
+                        <tr>
+                            <th class="px-4 py-3">Reports</th>
+                            <th class="px-4 py-3">Title &amp; Episode</th>
+                            <th class="px-4 py-3">Reason &amp; Details</th>
+                            <th class="px-4 py-3">Updated</th>
+                            <th class="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-800">
+                        {% for rep in reports.items %}
+                        <tr class="hover:bg-gray-800/40">
+                            <td class="px-4 py-3">
+                                <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-black {{ 'bg-red-600 text-white' if rep.report_count >= 3 else 'bg-amber-900 text-amber-200' }}">
+                                    ×{{ rep.report_count }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-3">
+                                {% if rep.video %}
+                                    <p class="font-bold text-white">{{ rep.video.name }}</p>
+                                    <p class="text-xs text-gray-400 uppercase">
+                                        {{ rep.video.type }}
+                                        {% if rep.season_number and rep.episode_number %}
+                                            · S{{ rep.season_number }}E{{ rep.episode_number }}
+                                        {% endif %}
+                                    </p>
+                                {% else %}
+                                    <span class="text-gray-500">Deleted video #{{ rep.video_id }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 max-w-md">
+                                <span class="inline-block px-2 py-0.5 rounded bg-gray-800 border border-gray-700 text-xs font-bold text-gray-200 uppercase">
+                                    {{ rep.reason.replace('_', ' ') }}
+                                </span>
+                                {% if rep.details %}
+                                    <p class="text-xs text-gray-400 mt-1">{{ rep.details }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-xs text-gray-400 whitespace-nowrap">
+                                {{ rep.updated_at.strftime('%b %d, %H:%M') if rep.updated_at else '' }}
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="flex flex-wrap justify-end gap-1.5">
+                                    {% if rep.episode and rep.episode.season and rep.video %}
+                                        <a href="{{ url_for('admin.edit_episode', name=rep.video.slug, prev='broken', series_id=rep.video.id, season_id=rep.episode.season.id, episode_id=rep.episode.id) }}"
+                                           class="min-h-[34px] inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
+                                            Fix Episode
+                                        </a>
+                                    {% elif rep.video %}
+                                        <a href="{{ url_for('admin.edit_video', prev='broken', video_id=rep.video.id) }}"
+                                           class="min-h-[34px] inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
+                                            Fix Movie
+                                        </a>
+                                    {% endif %}
+
+                                    {% if rep.status != 'resolved' %}
+                                    <form method="POST" action="{{ url_for('admin.update_broken_link_status', report_id=rep.id, status='resolved') }}" class="inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="return_status" value="{{ status_filter }}">
+                                        <button type="submit" class="min-h-[34px] inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+                                            ✓ Resolve
+                                        </button>
+                                    </form>
+                                    {% endif %}
+
+                                    {% if rep.status != 'dismissed' %}
+                                    <form method="POST" action="{{ url_for('admin.update_broken_link_status', report_id=rep.id, status='dismissed') }}" class="inline">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="return_status" value="{{ status_filter }}">
+                                        <button type="submit" class="min-h-[34px] inline-flex items-center px-2.5 py-1 rounded-lg bg-gray-700 hover:bg-gray-600 text-gray-200 text-xs font-bold">
+                                            Dismiss
+                                        </button>
+                                    </form>
+                                    {% endif %}
+
+                                    <form method="POST" action="{{ url_for('admin.delete_broken_link_report', report_id=rep.id) }}" class="inline" onsubmit="return confirm('Delete this report?');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="return_status" value="{{ status_filter }}">
+                                        <button type="submit" class="min-h-[34px] inline-flex items-center px-2.5 py-1 rounded-lg bg-red-700 hover:bg-red-600 text-white text-xs font-bold">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="px-5 py-10 text-center text-gray-400">
+                                No broken link reports in this queue.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

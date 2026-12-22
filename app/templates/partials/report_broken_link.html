@@ -1,0 +1,183 @@
+{# Reusable Report Broken Link trigger + accessible modal.
+   Expects `video` and optional `report_episode`, `report_season_num`, `report_episode_num`, `report_dark`. #}
+{% set is_dark_ctx = report_dark if report_dark is defined else false %}
+{% set ep_obj = report_episode if report_episode is defined else none %}
+{% set ep_id_val = ep_obj.id if ep_obj else '' %}
+{% set season_num_val = report_season_num if report_season_num is defined and report_season_num is not none else '' %}
+{% set episode_num_val = report_episode_num if report_episode_num is defined and report_episode_num is not none else '' %}
+
+<div class="mt-3 flex justify-center">
+  <button type="button"
+          data-open-broken-modal
+          data-video-id="{{ video.id }}"
+          data-episode-id="{{ ep_id_val }}"
+          data-season-num="{{ season_num_val }}"
+          data-episode-num="{{ episode_num_val }}"
+          data-video-title="{{ video.name }}"
+          class="inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition
+                 {% if is_dark_ctx %}
+                   border-white/15 bg-white/5 text-white/75 hover:border-red-400/60 hover:text-white
+                 {% else %}
+                   border-gray-200 bg-white text-gray-600 hover:border-[#830506] hover:text-[#830506] dark:border-white/10 dark:bg-[#1a1a24] dark:text-gray-300 dark:hover:border-red-400 dark:hover:text-white
+                 {% endif %}">
+    <i class="fa-solid fa-flag text-[11px] text-[#830506] dark:text-red-400" aria-hidden="true"></i>
+    Report Broken Link
+  </button>
+</div>
+
+<div id="brokenLinkModal"
+     class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+     role="dialog" aria-modal="true" aria-labelledby="brokenLinkModalTitle">
+  <div class="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 text-gray-900 shadow-2xl dark:border-white/10 dark:bg-[#16161f] dark:text-gray-100">
+    <div class="flex items-start justify-between gap-3 border-b border-gray-100 pb-3 dark:border-white/10">
+      <div>
+        <h3 id="brokenLinkModalTitle" class="text-base font-black uppercase tracking-wide">Report Broken Link</h3>
+        <p id="brokenLinkTargetLabel" class="mt-0.5 text-xs text-gray-500 dark:text-gray-400"></p>
+      </div>
+      <button type="button" id="closeBrokenLinkModal"
+              class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/10 dark:hover:text-white"
+              aria-label="Close report dialog">
+        <i class="fa-solid fa-xmark text-base"></i>
+      </button>
+    </div>
+
+    <form id="brokenLinkForm" class="mt-4 space-y-3">
+      <input type="hidden" name="video_id" id="brokenVideoId">
+      <input type="hidden" name="episode_id" id="brokenEpisodeId">
+      <input type="hidden" name="season_number" id="brokenSeasonNum">
+      <input type="hidden" name="episode_number" id="brokenEpisodeNum">
+
+      <div>
+        <label for="brokenReason" class="mb-1 block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">What went wrong?</label>
+        <select id="brokenReason" name="reason"
+                class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-[#830506] focus:outline-none dark:border-white/10 dark:bg-[#0e0e13] dark:text-white">
+          <option value="dead_link">Download link is dead / 404</option>
+          <option value="wrong_file">Wrong movie or episode file</option>
+          <option value="stream_error">Stream player won't play</option>
+          <option value="audio_subtitle">Audio or subtitle issue</option>
+          <option value="other">Other issue</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="brokenDetails" class="mb-1 block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">Details (optional)</label>
+        <textarea id="brokenDetails" name="details" rows="3" maxlength="500"
+                  placeholder="Tell us which server failed or what error you saw..."
+                  class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-[#830506] focus:outline-none dark:border-white/10 dark:bg-[#0e0e13] dark:text-white"></textarea>
+      </div>
+
+      <p id="brokenLinkFeedback" class="hidden text-xs font-bold"></p>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="cancelBrokenLinkBtn"
+                class="rounded-xl border border-gray-200 px-4 py-2 text-xs font-bold uppercase text-gray-600 hover:bg-gray-100 dark:border-white/10 dark:text-gray-300 dark:hover:bg-white/10">
+          Cancel
+        </button>
+        <button type="submit" id="submitBrokenLinkBtn"
+                class="rounded-xl bg-[#830506] px-4 py-2 text-xs font-black uppercase tracking-wider text-white hover:bg-black transition">
+          Submit Report
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  if (window.__maxcinemaBrokenLinkWired) return;
+  window.__maxcinemaBrokenLinkWired = true;
+
+  const modal = document.getElementById('brokenLinkModal');
+  const form = document.getElementById('brokenLinkForm');
+  const closeBtn = document.getElementById('closeBrokenLinkModal');
+  const cancelBtn = document.getElementById('cancelBrokenLinkBtn');
+  const feedback = document.getElementById('brokenLinkFeedback');
+  const submitBtn = document.getElementById('submitBrokenLinkBtn');
+  if (!modal || !form) return;
+
+  function openModal(trigger) {
+    document.getElementById('brokenVideoId').value = trigger.dataset.videoId || '';
+    document.getElementById('brokenEpisodeId').value = trigger.dataset.episodeId || '';
+    document.getElementById('brokenSeasonNum').value = trigger.dataset.seasonNum || '';
+    document.getElementById('brokenEpisodeNum').value = trigger.dataset.episodeNum || '';
+    const title = trigger.dataset.videoTitle || 'this title';
+    const epLabel = (trigger.dataset.seasonNum && trigger.dataset.episodeNum)
+      ? ' (S' + trigger.dataset.seasonNum + 'E' + trigger.dataset.episodeNum + ')'
+      : '';
+    document.getElementById('brokenLinkTargetLabel').textContent = title + epLabel;
+    feedback.classList.add('hidden');
+    feedback.textContent = '';
+    submitBtn.disabled = false;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeModal() {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  document.addEventListener('click', function (e) {
+    const trigger = e.target.closest('[data-open-broken-modal]');
+    if (trigger) {
+      e.preventDefault();
+      openModal(trigger);
+    }
+  });
+
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+  });
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    submitBtn.disabled = true;
+    feedback.classList.remove('hidden', 'text-red-500', 'text-emerald-500');
+    feedback.classList.add('text-gray-400');
+    feedback.textContent = 'Submitting report…';
+
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const payload = {
+      video_id: Number(document.getElementById('brokenVideoId').value || 0),
+      episode_id: document.getElementById('brokenEpisodeId').value ? Number(document.getElementById('brokenEpisodeId').value) : null,
+      season_number: document.getElementById('brokenSeasonNum').value ? Number(document.getElementById('brokenSeasonNum').value) : null,
+      episode_number: document.getElementById('brokenEpisodeNum').value ? Number(document.getElementById('brokenEpisodeNum').value) : null,
+      reason: document.getElementById('brokenReason').value,
+      details: document.getElementById('brokenDetails').value.trim(),
+      page_url: window.location.href
+    };
+
+    try {
+      const resp = await fetch("{{ url_for('main.report_broken_link') }}", {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (resp.ok && data.ok) {
+        feedback.classList.remove('text-gray-400', 'text-red-500');
+        feedback.classList.add('text-emerald-500');
+        feedback.textContent = data.message || 'Thank you! Our team has been notified.';
+        form.reset();
+        setTimeout(closeModal, 1400);
+      } else {
+        feedback.classList.remove('text-gray-400');
+        feedback.classList.add('text-red-500');
+        feedback.textContent = data.error || 'Could not submit report. Please try again.';
+        submitBtn.disabled = false;
+      }
+    } catch (err) {
+      feedback.classList.remove('text-gray-400');
+      feedback.classList.add('text-red-500');
+      feedback.textContent = 'Network error. Please try again.';
+      submitBtn.disabled = false;
+    }
+  });
+})();
+</script>

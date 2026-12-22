@@ -1,5 +1,6 @@
 from flask import render_template, redirect, url_for, request, flash
 from flask_login import login_required
+from slugify import slugify
 
 from . import admin_bp
 from .forms import TrailerForm
@@ -8,6 +9,20 @@ from ..indexnow import (
     submit_for_trailer, submit_indexnow_urls, build_trailer_url,
 )
 from .helpers import admin_required
+
+
+def _unique_trailer_slug(raw_slug, fallback_name, exclude_id=None):
+    base = slugify((raw_slug or "").strip() or (fallback_name or "").strip()) or "trailer"
+    slug = base
+    counter = 1
+    while True:
+        q = Trailer.query.filter_by(slug=slug)
+        if exclude_id is not None:
+            q = q.filter(Trailer.id != exclude_id)
+        if not q.first():
+            return slug
+        slug = f"{base}-{counter}"
+        counter += 1
 
 
 @admin_bp.route("/trailers")
@@ -45,6 +60,7 @@ def edit_trailer(prev, slug, trailer_id):
     form = TrailerForm(obj=trailer)
     if form.validate_on_submit():
         form.populate_obj(trailer)
+        trailer.slug = _unique_trailer_slug(form.slug.data, form.name.data, exclude_id=trailer.id)
         db.session.commit()
         submit_for_trailer(trailer)
         flash(f"Trailer {trailer.name} updated.", "success")
@@ -60,8 +76,10 @@ def add_trailer(prev):
     form = TrailerForm()
     if form.validate_on_submit():
         form.populate_obj(new_trailer)
+        new_trailer.slug = _unique_trailer_slug(form.slug.data, form.name.data)
         db.session.add(new_trailer)
         db.session.commit()
         submit_for_trailer(new_trailer)
+        flash(f"Trailer '{new_trailer.name}' created.", "success")
         return redirect(url_for("admin.view_trailers"))
     return render_template("admin/trailer_form.html", form=form)

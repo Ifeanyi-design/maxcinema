@@ -184,7 +184,7 @@
 
                 <p class="admin-nav-group-label">System</p>
 
-                <div x-data="{ open: {{ 'true' if request.endpoint in ['admin.view_social_videos','admin.add_social_video'] else 'false' }} }" class="flex flex-col">
+                <div x-data="{ open: {{ 'true' if request.endpoint in ['admin.view_social_videos','admin.add_social_video','admin.edit_social_video'] else 'false' }} }" class="flex flex-col">
                     <button @click="open = !open" class="admin-nav-link w-full justify-between">
                         <span class="flex items-center gap-2.5">
                             <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -192,6 +192,9 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
                             Social Videos
+                            {% if pending_social_review_count and pending_social_review_count > 0 %}
+                                <span class="admin-badge admin-badge-danger">{{ pending_social_review_count }}</span>
+                            {% endif %}
                         </span>
                         <svg :class="{'rotate-90': open}" class="h-3.5 w-3.5 shrink-0 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
@@ -202,6 +205,8 @@
                            class="admin-nav-sublink {% if request.endpoint == 'admin.add_social_video' %}admin-nav-sublink-active{% endif %}">Add Social Video</a>
                         <a href="{{ url_for('admin.view_social_videos') }}"
                            class="admin-nav-sublink {% if request.endpoint == 'admin.view_social_videos' %}admin-nav-sublink-active{% endif %}">View Social Videos</a>
+                        <a href="{{ url_for('admin.view_social_videos', status='pending_review') }}"
+                           class="admin-nav-sublink {% if request.endpoint == 'admin.view_social_videos' and request.args.get('status') == 'pending_review' %}admin-nav-sublink-active{% endif %}">Review Queue</a>
                     </div>
                 </div>
 
@@ -243,7 +248,17 @@
                     <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                     </svg>
-                    Broken Content
+                    Missing Links
+                </a>
+
+                <a href="{{ url_for('admin.view_broken_links') }}" class="admin-nav-link {% if request.endpoint == 'admin.view_broken_links' %}admin-nav-link-active{% endif %}">
+                    <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                    </svg>
+                    Broken Link Reports
+                    {% if open_broken_links_count and open_broken_links_count > 0 %}
+                        <span class="admin-badge admin-badge-danger ml-auto">{{ open_broken_links_count }}</span>
+                    {% endif %}
                 </a>
 
             </nav>
@@ -255,7 +270,7 @@
                 </p>
                 <form method="POST" action="{{ url_for('admin.logout') }}" class="mt-1">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="inline-flex items-center gap-2 rounded-lg px-1 py-1 text-xs font-semibold text-red-400 transition-colors hover:text-red-300">
+                    <button type="submit" class="inline-flex items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-red-400 transition-colors hover:text-red-300">
                         <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
                         </svg>
@@ -269,7 +284,7 @@
     <!-- MOBILE HEADER -->
     <div class="flex flex-col flex-1 w-0 overflow-hidden">
         <header class="absolute top-0 left-0 z-10 flex h-14 w-full items-center justify-between gap-3 border-b border-gray-800 bg-gray-900 px-4 md:hidden">
-            <button id="openSidebar" class="rounded-md p-2 text-gray-400 transition-colors hover:bg-gray-800 hover:text-white focus:outline-none" aria-label="Open navigation">
+            <button id="openSidebar" class="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md p-2 text-gray-400 transition-colors hover:bg-gray-800 hover:text-white focus:outline-none" aria-label="Open navigation">
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"></path>
                 </svg>
@@ -290,5 +305,3 @@
     </div>
 </div>
 
-<!-- AlpineJS CDN for collapsibles -->
-<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>

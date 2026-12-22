@@ -68,15 +68,34 @@
                            class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white focus:ring-2 focus:ring-yellow-500 focus:border-transparent">
                 </div>
 
-                <!-- Linked Content -->
+                <!-- Linked Content (AJAX Picker) -->
                 <div>
                     <label class="block text-sm font-medium text-gray-300 mb-1">Associated Content</label>
-                    <select name="all_video_ids[]" multiple size="6" class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white focus:ring-2 focus:ring-yellow-500 focus:border-transparent">
-                        {% for av in all_videos %}
-                        <option value="{{ av.id }}" {{ 'selected' if av in sv.all_videos }}>{{ av.name }} ({{ av.type }})</option>
+                    <div id="selectedVideosContainer" class="flex flex-wrap gap-1.5 mb-2">
+                        {% for av in sv.all_videos %}
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-950 border border-blue-700 px-3 py-1 text-xs text-blue-200" data-chip-id="{{ av.id }}">
+                            <input type="hidden" name="all_video_ids[]" value="{{ av.id }}">
+                            <span>{{ av.name }} ({{ av.type }})</span>
+                            <button type="button" class="text-blue-400 hover:text-white" onclick="this.closest('[data-chip-id]').remove()">×</button>
+                        </span>
                         {% endfor %}
-                    </select>
-                    <p class="text-xs text-gray-500 mt-1">Hold Ctrl/Cmd to select multiple.</p>
+                    </div>
+                    {% if sv.suggested_video %}
+                    <p class="text-xs text-amber-300 mb-2">
+                        Suggested match: <strong>{{ sv.suggested_video.name }}</strong>
+                        {% if sv.match_confidence %}({{ (sv.match_confidence * 100)|round|int }}%){% endif %}
+                        <button type="button" id="applySuggestedBtn"
+                                data-id="{{ sv.suggested_video.id }}"
+                                data-name="{{ sv.suggested_video.name }}"
+                                data-type="{{ sv.suggested_video.type }}"
+                                class="ml-2 px-2 py-0.5 rounded bg-amber-500 text-black font-bold text-[11px]">
+                            + Use Suggested
+                        </button>
+                    </p>
+                    {% endif %}
+                    <input type="text" id="catalogSearchInput" placeholder="Search MaxCinema movies or series to link..."
+                           class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white text-sm focus:ring-2 focus:ring-yellow-500 focus:border-transparent">
+                    <div id="catalogSearchResults" class="mt-1 hidden max-h-48 overflow-y-auto rounded-lg border border-gray-700 bg-gray-900 divide-y divide-gray-800 text-sm"></div>
                 </div>
 
                 <!-- Sort Order -->
@@ -107,4 +126,75 @@
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+    const selectedContainer = document.getElementById('selectedVideosContainer');
+    const catalogInput = document.getElementById('catalogSearchInput');
+    const catalogResults = document.getElementById('catalogSearchResults');
+    const applySuggestedBtn = document.getElementById('applySuggestedBtn');
+    const SEARCH_URL = "{{ url_for('admin.admin_videos_search') }}";
+
+    function addChip(item) {
+        if (!selectedContainer || selectedContainer.querySelector('[data-chip-id="' + item.id + '"]')) return;
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-1.5 rounded-full bg-blue-950 border border-blue-700 px-3 py-1 text-xs text-blue-200';
+        chip.dataset.chipId = String(item.id);
+        const hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = 'all_video_ids[]';
+        hidden.value = String(item.id);
+        const txt = document.createElement('span');
+        txt.textContent = item.name + ' (' + item.type + ')';
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'text-blue-400 hover:text-white';
+        rm.textContent = '×';
+        rm.addEventListener('click', () => chip.remove());
+        chip.appendChild(hidden);
+        chip.appendChild(txt);
+        chip.appendChild(rm);
+        selectedContainer.appendChild(chip);
+    }
+
+    if (applySuggestedBtn) {
+        applySuggestedBtn.addEventListener('click', () => {
+            addChip({
+                id: applySuggestedBtn.dataset.id,
+                name: applySuggestedBtn.dataset.name,
+                type: applySuggestedBtn.dataset.type
+            });
+        });
+    }
+
+    if (catalogInput && catalogResults) {
+        let sTimer = null;
+        catalogInput.addEventListener('input', () => {
+            clearTimeout(sTimer);
+            const q = catalogInput.value.trim();
+            if (q.length < 2) { catalogResults.classList.add('hidden'); return; }
+            sTimer = setTimeout(async () => {
+                try {
+                    const r = await fetch(SEARCH_URL + '?q=' + encodeURIComponent(q) + '&limit=15');
+                    const data = await r.json();
+                    catalogResults.innerHTML = '';
+                    (data.results || []).forEach(item => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'w-full text-left px-3 py-2 hover:bg-gray-800 flex justify-between items-center text-gray-200';
+                        btn.textContent = item.name + ' (' + item.type + (item.year ? ', ' + item.year : '') + ')';
+                        btn.addEventListener('click', () => {
+                            addChip(item);
+                            catalogInput.value = '';
+                            catalogResults.classList.add('hidden');
+                        });
+                        catalogResults.appendChild(btn);
+                    });
+                    catalogResults.classList.toggle('hidden', !catalogResults.children.length);
+                } catch (e) {}
+            }, 220);
+        });
+    }
+})();
+</script>
 {% endblock %}

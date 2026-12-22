@@ -21,6 +21,10 @@ from .helpers import admin_required
 @admin_required
 def add_series(prev):
     form = AllVideoForm()
+    if request.method == 'GET' and not form.type.data:
+        form.type.data = 'series'
+    elif request.method == 'GET':
+        form.type.data = 'series'
 
     form.genres.choices = [(g.id, g.name) for g in Genre.query.order_by(Genre.name).all()]
     form.storage_server_id.choices = [(s.id, s.name) for s in StorageServer.query.filter_by(active=True).all()]
@@ -197,7 +201,11 @@ def edit_season(prev, name, series_id, season_id):
 @admin_required
 def view_episodes(name, ns, prev, season_id):
     season = Season.query.get_or_404(season_id)
-    return render_template("admin/episodes.html", prev=prev, season=season)
+    ordered_episodes = sorted(
+        list(season.episodes or []),
+        key=lambda ep: (ep.episode_number or 0, ep.id or 0),
+    )
+    return render_template("admin/episodes.html", prev=prev, season=season, episodes=ordered_episodes)
 
 
 @admin_bp.route('/seasons/<prev>/<int:season_id>/episodes/add', methods=['GET', 'POST'])
@@ -208,6 +216,14 @@ def add_episode(season_id, prev):
     form = EpisodeForm()
 
     form.storage_server_id.choices = [(s.id, s.name) for s in StorageServer.query.filter_by(active=True).all()]
+
+    if request.method == 'GET':
+        requested_next = request.args.get('next_ep', type=int)
+        if requested_next and requested_next > 0:
+            form.episode_number.data = requested_next
+        else:
+            max_ep = db.session.query(func.max(Episode.episode_number)).filter_by(season_id=season.id).scalar() or 0
+            form.episode_number.data = max_ep + 1
 
     if form.validate_on_submit():
         existing_episode = Episode.query.filter_by(
@@ -236,11 +252,30 @@ def add_episode(season_id, prev):
             submit_for_episode(new_episode)
 
             flash(f"Episode {new_episode.episode_number} created successfully!", "success")
-            return redirect(url_for('admin.view_series_specific', prev=prev, name=video.all_video.slug, id=video.all_video.id))
+            if request.form.get('save_and_next'):
+                return redirect(url_for(
+                    'admin.add_episode',
+                    prev=prev,
+                    season_id=season.id,
+                    next_ep=(new_episode.episode_number or 0) + 1,
+                ))
+            return redirect(url_for(
+                'admin.view_episodes',
+                prev=prev,
+                name=video.all_video.slug,
+                ns=season.season_number,
+                season_id=season.id,
+            ))
         else:
             flash(f"Episode {form.episode_number.data} already exists in this season!", "error")
             video = Series.query.get_or_404(season.series.id)
-            return redirect(url_for('admin.view_series_specific', prev=prev, name=video.all_video.slug, id=video.all_video.id))
+            return redirect(url_for(
+                'admin.view_episodes',
+                prev=prev,
+                name=video.all_video.slug,
+                ns=season.season_number,
+                season_id=season.id,
+            ))
 
     return render_template('admin/add_episode.html', prev=prev, form=form, season=season, action="Create")
 
@@ -277,10 +312,14 @@ def edit_episode(name, prev, series_id, season_id, episode_id):
         db.session.commit()
         submit_for_episode(episode)
 
-        flash(f"Episode updated successfully.", "success")
+        flash("Episode updated successfully.", "success")
+        if prev == "incomplete":
+            return redirect(url_for('admin.view_incomplete_content'))
+        if prev == "broken":
+            return redirect(url_for('admin.view_broken_links'))
         return redirect(url_for('admin.view_episodes', prev=prev, name=series.slug, ns=season.season_number, season_id=season.id))
 
-    return render_template('admin/add_episode.html', form=form, season=season, series=series, prev="serie" if prev == "serie" or prev == "series" else "incomplete", action="Edit")
+    return render_template('admin/add_episode.html', form=form, season=season, series=series, prev="serie" if prev in ("serie", "series") else prev, action="Edit")
 
 
 @admin_bp.route('/episodes/<name>/<int:id>/<int:season_id>/<prev>/<int:episode_id>/delete', methods=['POST'])

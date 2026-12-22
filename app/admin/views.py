@@ -67,6 +67,15 @@ def inject_admin_sidebar_counts():
         .scalar()
     ) or 0
 
+    open_broken_links_count = 0
+    pending_social_review_count = 0
+    try:
+        from ..models import BrokenLinkReport, SocialVideo
+        open_broken_links_count = BrokenLinkReport.query.filter_by(status="open").count()
+        pending_social_review_count = SocialVideo.query.filter_by(review_status="pending_review").count()
+    except Exception:
+        pass
+
     return dict(
         total_movies=total_movies,
         total_series=total_series,
@@ -75,6 +84,8 @@ def inject_admin_sidebar_counts():
         total_users=total_users,
         total_requests=total_requests,
         incomplete_series_count=incomplete_series_count,
+        open_broken_links_count=open_broken_links_count,
+        pending_social_review_count=pending_social_review_count,
     )
 
 
@@ -251,11 +262,60 @@ def dashboard():
 @login_required
 @admin_required
 def view_requests(page=1):
+    from ..models import SearchTerm
+
     per_page = 30
-    requests = MovieRequest.query.order_by(MovieRequest.date_added.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    status_filter = (request.args.get('status') or 'all').strip()
+    q = (request.args.get('q') or '').strip()
+
+    query = MovieRequest.query
+    if status_filter in ('Pending', 'Filled', 'Rejected'):
+        query = query.filter(MovieRequest.status == status_filter)
+    if q:
+        query = query.filter(
+            (MovieRequest.movie_name.ilike(f'%{q}%')) |
+            (MovieRequest.name.ilike(f'%{q}%')) |
+            (MovieRequest.email.ilike(f'%{q}%'))
+        )
+
+    requests_page = query.order_by(MovieRequest.date_added.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+
+    counts = {
+        'all': MovieRequest.query.count(),
+        'Pending': MovieRequest.query.filter_by(status='Pending').count(),
+        'Filled': MovieRequest.query.filter_by(status='Filled').count(),
+        'Rejected': MovieRequest.query.filter_by(status='Rejected').count(),
+    }
+
+    # Demand-to-catalog signal: top search terms with no matching active catalog title
+    demand_terms = []
+    try:
+        top_terms = SearchTerm.query.order_by(SearchTerm.count.desc()).limit(40).all()
+        active_titles = [
+            (row[0] or '').lower()
+            for row in db.session.query(AllVideo.name).filter(AllVideo.active.is_(True)).all()
+        ]
+        for st in top_terms:
+            term_clean = (st.term or '').strip()
+            if len(term_clean) < 3:
+                continue
+            tl = term_clean.lower()
+            if not any(tl in title for title in active_titles):
+                demand_terms.append(st)
+            if len(demand_terms) >= 12:
+                break
+    except Exception:
+        demand_terms = []
+
     return render_template(
         'admin/requests.html',
-        requests=requests,
+        requests=requests_page,
+        status_filter=status_filter,
+        q=q,
+        counts=counts,
+        demand_terms=demand_terms,
     )
 
 
@@ -268,7 +328,60 @@ def update_request_status(id, status):
         req.status = status
         db.session.commit()
         flash(f'Request marked as {status}.', 'success')
-    return redirect(url_for('admin.view_requests'))
+    return redirect(url_for('admin.view_requests', status=request.form.get('return_status', 'all')))
+
+
+@admin_bp.route('/requests/fill-and-notify/<int:id>', methods=['POST'])
+@login_required
+@admin_required
+def fill_and_notify_request(id):
+    from .helpers import _send_email_notification
+    from ..models import EmailHistory
+
+    req = MovieRequest.query.get_or_404(id)
+    req.status = 'Filled'
+    db.session.commit()
+
+    email_addr = (req.email or '').strip()
+    if not email_addr or '@' not in email_addr:
+        flash(f'Request "{req.movie_name}" marked as Filled (no requester email on file).', 'success')
+        return redirect(url_for('admin.view_requests', status=request.form.get('return_status', 'all')))
+
+    site_url = url_for('main.index', _external=True)
+    matched = (
+        AllVideo.query
+        .filter(AllVideo.active.is_(True), AllVideo.name.ilike(f'%{req.movie_name}%'))
+        .first()
+    )
+    if matched:
+        from ..seo import video_entry_url
+        target_link = url_for('main.index', _external=True).rstrip('/') + video_entry_url(matched)
+    else:
+        target_link = site_url
+
+    subject = f'Your MaxCinema request "{req.movie_name}" is now available!'
+    body = (
+        f"Hi {req.name or 'Movie Fan'},\n\n"
+        f"Good news! Your requested title \"{req.movie_name}\" has been added to MaxCinema.\n\n"
+        f"Watch or download it here: {target_link}\n\n"
+        f"— MaxCinema Team"
+    )
+    ok, err = _send_email_notification(email_addr, subject, body)
+    db.session.add(EmailHistory(
+        to_email=email_addr,
+        subject=subject,
+        body=body,
+        status='sent' if ok else 'failed',
+        error_message=None if ok else err,
+        sent_by=getattr(current_user, 'email', 'admin'),
+    ))
+    db.session.commit()
+
+    if ok:
+        flash(f'Request marked as Filled and email sent to {email_addr}.', 'success')
+    else:
+        flash(f'Request marked as Filled, but email to {email_addr} failed: {err}', 'warning')
+    return redirect(url_for('admin.view_requests', status=request.form.get('return_status', 'all')))
 
 
 @admin_bp.route('/requests/delete/<int:id>', methods=['POST'])
@@ -279,4 +392,71 @@ def delete_request(id):
     db.session.delete(req)
     db.session.commit()
     flash('Request deleted.', 'success')
-    return redirect(url_for('admin.view_requests'))
+    return redirect(url_for('admin.view_requests', status=request.form.get('return_status', 'all')))
+
+
+@admin_bp.route('/broken-links')
+@login_required
+@admin_required
+def view_broken_links():
+    from sqlalchemy.orm import joinedload
+    from ..models import BrokenLinkReport
+
+    status_filter = (request.args.get('status') or 'open').strip().lower()
+    if status_filter not in ('open', 'resolved', 'dismissed', 'all'):
+        status_filter = 'open'
+    page = request.args.get('page', 1, type=int)
+
+    query = BrokenLinkReport.query.options(
+        joinedload(BrokenLinkReport.video),
+        joinedload(BrokenLinkReport.episode).joinedload(Episode.season),
+    )
+    if status_filter != 'all':
+        query = query.filter(BrokenLinkReport.status == status_filter)
+
+    reports = query.order_by(
+        BrokenLinkReport.report_count.desc(),
+        BrokenLinkReport.updated_at.desc(),
+    ).paginate(page=page, per_page=30, error_out=False)
+
+    counts = {
+        'open': BrokenLinkReport.query.filter_by(status='open').count(),
+        'resolved': BrokenLinkReport.query.filter_by(status='resolved').count(),
+        'dismissed': BrokenLinkReport.query.filter_by(status='dismissed').count(),
+        'all': BrokenLinkReport.query.count(),
+    }
+
+    return render_template(
+        'admin/broken_links.html',
+        reports=reports,
+        status_filter=status_filter,
+        counts=counts,
+    )
+
+
+@admin_bp.route('/broken-links/<int:report_id>/status/<status>', methods=['POST'])
+@login_required
+@admin_required
+def update_broken_link_status(report_id, status):
+    from ..models import BrokenLinkReport
+
+    report = BrokenLinkReport.query.get_or_404(report_id)
+    if status in ('open', 'resolved', 'dismissed'):
+        report.status = status
+        report.resolved_at = datetime.utcnow() if status in ('resolved', 'dismissed') else None
+        db.session.commit()
+        flash(f'Broken link report #{report.id} marked as {status}.', 'success')
+    return redirect(url_for('admin.view_broken_links', status=request.form.get('return_status', 'open')))
+
+
+@admin_bp.route('/broken-links/<int:report_id>/delete', methods=['POST'])
+@login_required
+@admin_required
+def delete_broken_link_report(report_id):
+    from ..models import BrokenLinkReport
+
+    report = BrokenLinkReport.query.get_or_404(report_id)
+    db.session.delete(report)
+    db.session.commit()
+    flash(f'Broken link report #{report_id} deleted.', 'success')
+    return redirect(url_for('admin.view_broken_links', status=request.form.get('return_status', 'open')))

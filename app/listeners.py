@@ -86,8 +86,10 @@ def recent_video_update(mapper, connection, target):
                 relevant_change = True
                 break
     
-    # 4. If only views/downloads changed, DO NOTHING.
+    # 4. If only views/downloads changed, or caller opted out of recency bump, DO NOTHING.
     if not relevant_change:
+        return
+    if getattr(target, "_skip_recent_bump", False) and target.active:
         return
 
     # 5. Proceed with logic if it's a Movie and a real change happened

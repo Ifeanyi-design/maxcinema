@@ -108,6 +108,123 @@ def _extract_tmdb_id(text: str) -> tuple:
     return None, None
 
 
+@admin_bp.route('/api/tmdb-search')
+@login_required
+@admin_required
+def admin_tmdb_search():
+    """Live TMDB title search for the admin Import Content screen."""
+    import os
+    import requests as http_requests
+
+    q = (request.args.get('q') or '').strip()
+    media_type = (request.args.get('type') or 'multi').strip().lower()
+    if media_type not in {'movie', 'series', 'tv', 'multi'}:
+        media_type = 'multi'
+    if len(q) < 2:
+        return {"ok": True, "results": []}
+
+    api_key = (os.environ.get('TMDB_API_KEY') or '').strip()
+    if not api_key:
+        return {"ok": False, "error": "TMDB_API_KEY is not configured on the server.", "results": []}, 503
+
+    endpoint = {
+        'movie': 'search/movie',
+        'series': 'search/tv',
+        'tv': 'search/tv',
+        'multi': 'search/multi',
+    }[media_type]
+
+    try:
+        resp = http_requests.get(
+            f"https://api.themoviedb.org/3/{endpoint}",
+            params={"api_key": api_key, "query": q, "language": "en-US", "page": 1},
+            timeout=10,
+        )
+        if resp.status_code != 200:
+            return {"ok": False, "error": f"TMDB returned HTTP {resp.status_code}.", "results": []}, 502
+        data = resp.json() or {}
+    except Exception as exc:
+        return {"ok": False, "error": f"TMDB search failed: {type(exc).__name__}", "results": []}, 502
+
+    raw_items = data.get("results") or []
+    candidate_ids = []
+    parsed = []
+    for item in raw_items:
+        kind = item.get("media_type") if endpoint == "search/multi" else ("series" if media_type in ("series", "tv") else "movie")
+        if kind == "tv":
+            kind = "series"
+        if kind not in ("movie", "series"):
+            continue
+        tid = item.get("id")
+        if not tid:
+            continue
+        title = (item.get("title") or item.get("name") or "").strip()
+        release = (item.get("release_date") or item.get("first_air_date") or "").strip()
+        year = release[:4] if len(release) >= 4 else ""
+        poster = f"https://image.tmdb.org/t/p/w185{item['poster_path']}" if item.get("poster_path") else ""
+        candidate_ids.append(int(tid))
+        parsed.append({
+            "tmdb_id": int(tid),
+            "type": kind,
+            "title": title,
+            "year": year,
+            "overview": (item.get("overview") or "")[:180],
+            "poster": poster,
+            "rating": round(float(item.get("vote_average") or 0), 1),
+        })
+        if len(parsed) >= 12:
+            break
+
+    existing_by_tmdb = {}
+    if candidate_ids:
+        for av in AllVideo.query.filter(AllVideo.tmdb_id.in_(candidate_ids)).all():
+            existing_by_tmdb[(av.tmdb_id, av.type)] = av
+
+    for entry in parsed:
+        existing = existing_by_tmdb.get((entry["tmdb_id"], entry["type"]))
+        if existing:
+            entry["in_library"] = True
+            entry["library_id"] = existing.id
+            entry["library_url"] = (
+                url_for("admin.view_series_specific", prev="series", name=existing.slug, id=existing.id)
+                if existing.type == "series"
+                else url_for("admin.edit_video", prev="movie", video_id=existing.id)
+            )
+        else:
+            entry["in_library"] = False
+            entry["library_id"] = None
+            entry["library_url"] = None
+
+    return {"ok": True, "results": parsed}
+
+
+@admin_bp.route('/api/videos/search')
+@login_required
+@admin_required
+def admin_videos_search():
+    """Lightweight AJAX search for linking AllVideo records in admin pickers."""
+    q = (request.args.get('q') or '').strip()
+    limit = min(max(request.args.get('limit', 20, type=int), 1), 50)
+    query = AllVideo.query
+    if q:
+        query = query.filter(AllVideo.name.ilike(f"%{q}%"))
+    rows = query.order_by(AllVideo.created_at.desc()).limit(limit).all()
+    return {
+        "ok": True,
+        "results": [
+            {
+                "id": av.id,
+                "name": av.name,
+                "type": av.type,
+                "year": av.year_produced,
+                "slug": av.slug,
+                "active": bool(av.active),
+            }
+            for av in rows
+        ],
+    }
+
+
 @admin_bp.route('/import-tmdb', methods=['GET', 'POST'])
 @login_required
 @admin_required
@@ -119,6 +236,8 @@ def import_tmdb():
             media_type = request.form.get('type', 'movie').strip()
             season_input = request.form.get('seasons', '').strip() or None
             episode_input = request.form.get('episodes', '').strip() or None
+            publish_mode = (request.form.get('publish_mode') or 'live').strip().lower()
+            is_active = publish_mode != 'draft'
 
             if not tmdb_id_raw:
                 flash("Please enter a TMDB ID.", "error")
@@ -142,24 +261,33 @@ def import_tmdb():
                 return redirect(url_for('admin.import_tmdb'))
 
             if media_type == 'movie':
-                result = importer.import_movie(int(tmdb_id))
+                result = importer.import_movie(int(tmdb_id), active=is_active)
             else:
-                result = importer.import_series(int(tmdb_id), season_input, episode_input)
+                result = importer.import_series(int(tmdb_id), season_input, episode_input, active=is_active)
 
             status = getattr(result, "status", None)
             if status in ("success", "warning", "error"):
                 flash(str(result), status)
             else:
-                # Fallback for any older return value that is still a plain string.
                 text = str(result)
                 flash(text, "error" if text.startswith("Error") else "success")
+
+            imported_id = getattr(result, "video_id", None)
+            if imported_id:
+                return redirect(url_for('admin.import_tmdb', imported_id=imported_id))
         except Exception as e:
             db.session.rollback()
             flash(f"Import failed: {str(e)}", "error")
 
         return redirect(url_for('admin.import_tmdb'))
 
-    return render_template('admin/import.html')
+    prefill_q = (request.args.get('q') or '').strip()
+    imported_video = None
+    imported_id = request.args.get('imported_id', type=int)
+    if imported_id:
+        imported_video = AllVideo.query.get(imported_id)
+
+    return render_template('admin/import.html', prefill_q=prefill_q, imported_video=imported_video)
 
 
 @admin_bp.route('/series/<int:series_id>/season/<int:season_num>/bulk-links', methods=['GET', 'POST'])
@@ -276,7 +404,37 @@ def view_incomplete_content():
         .all()
     )
 
-    return render_template('admin/incomplete_content.html', movies=movies, episodes=episodes)
+    groups_map = {}
+    for ep in episodes:
+        season = getattr(ep, "season", None)
+        series_obj = getattr(season, "series", None) if season else None
+        all_video = getattr(series_obj, "all_video", None) if series_obj else None
+        if not (season and series_obj and all_video):
+            continue
+        key = (all_video.id, season.id)
+        if key not in groups_map:
+            groups_map[key] = {
+                "all_video_id": all_video.id,
+                "series_model_id": series_obj.id,
+                "series_name": all_video.name,
+                "series_slug": all_video.slug,
+                "season_id": season.id,
+                "season_number": season.season_number,
+                "episodes": [],
+            }
+        groups_map[key]["episodes"].append(ep)
+
+    grouped_episodes = list(groups_map.values())
+    for grp in grouped_episodes:
+        grp["episodes"].sort(key=lambda e: (e.episode_number or 0, e.id or 0))
+    grouped_episodes.sort(key=lambda g: (g["series_name"] or "", g["season_number"] or 0))
+
+    return render_template(
+        'admin/incomplete_content.html',
+        movies=movies,
+        episodes=episodes,
+        grouped_episodes=grouped_episodes,
+    )
 
 
 @admin_bp.route('/incomplete-series')

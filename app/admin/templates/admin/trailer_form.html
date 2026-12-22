@@ -10,7 +10,20 @@
         Go back
     </button>
 
-<form method="POST" class="space-y-8 text-black">
+{% if form.errors %}
+<div class="my-4 rounded-xl border border-red-700 bg-red-950/70 p-4 text-sm text-red-200">
+    <p class="font-bold mb-1">Please fix the following errors:</p>
+    <ul class="list-disc pl-5 space-y-0.5">
+        {% for field_name, field_errors in form.errors.items() %}
+            {% for err in field_errors %}
+                <li><strong>{{ field_name }}:</strong> {{ err }}</li>
+            {% endfor %}
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<form method="POST" class="space-y-8 text-black mt-4">
     {{ form.hidden_tag() }}
 
     <!-- SECTION: Basic Info -->

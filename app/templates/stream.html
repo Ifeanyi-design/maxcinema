@@ -92,6 +92,11 @@
         <i class="fa-solid fa-share-nodes"></i> Share
       </button>
     </div>
+    {% set report_episode = none %}
+    {% set report_season_num = none %}
+    {% set report_episode_num = none %}
+    {% set report_dark = false %}
+    {% include 'partials/report_broken_link.html' %}
 
     {# ——— INLINE BANNER nearest action (kept in deduped/optimized) ——— #}
     {% if ad_slot_enabled('stream_inline_banner', 'banner') %}

@@ -39,7 +39,8 @@ from .seo import (
 from .models import (
     AllVideo, Movie, Series, StorageServer, User, Season, Episode,
     Genre, RecentItem, Rating, Comment, Trailer, MovieRequest, SearchTerm, AnalyticsEvent,
-    WatchlistNotify, WeeklyPoll, WeeklyPollOption, WeeklyPollVote, CourseLead, SocialVideo
+    WatchlistNotify, WeeklyPoll, WeeklyPollOption, WeeklyPollVote, CourseLead, SocialVideo,
+    BrokenLinkReport,
 )
 from .search import (
     live_search_filter,
@@ -1367,7 +1368,12 @@ def series_details(det, name, season, episode, id):
             db.session.rollback()
             print(f"Error updating view count: {e}")
 
-    return render_template("movie.html", num_comment=num_comment, current_season=current_season, current_episode=current_episode, previous_episode=previous_episode, next_episode=next_episode, previous_season=previous_season, next_season=next_season, comments=comments, pinned_admin_comment=pinned_admin_comment, season=int(season), seasons=seasons, breakdown=breakdown, episode=episode, det=det, suggested=suggested, video=series, trending_series=series_trend, trending_movie=movie_trend, trending_trailers=trending_trailers, comment_badges=comment_badges, seo=build_video_seo(series, season=current_season, episode=current_episode))
+    social_videos = SocialVideo.query.filter(
+        SocialVideo.active == True,
+        SocialVideo.all_videos.any(AllVideo.id == series.id)
+    ).order_by(SocialVideo.sort_order.asc()).all()
+
+    return render_template("movie.html", num_comment=num_comment, current_season=current_season, current_episode=current_episode, previous_episode=previous_episode, next_episode=next_episode, previous_season=previous_season, next_season=next_season, comments=comments, pinned_admin_comment=pinned_admin_comment, season=int(season), seasons=seasons, breakdown=breakdown, episode=episode, det=det, suggested=suggested, video=series, trending_series=series_trend, trending_movie=movie_trend, trending_trailers=trending_trailers, comment_badges=comment_badges, social_videos=social_videos, follow_links=social_follow_links(), seo=build_video_seo(series, season=current_season, episode=current_episode))
 
 
 @main_bp.route("/download/series/<name>/s<int:season>/<int:id>")
@@ -1416,6 +1422,10 @@ def season_details(name, season, id):
         list(current_season.episodes),
         key=lambda item: (item.episode_number or 0, item.id or 0),
     )
+    social_videos = SocialVideo.query.filter(
+        SocialVideo.active == True,
+        SocialVideo.all_videos.any(AllVideo.id == series.id)
+    ).order_by(SocialVideo.sort_order.asc()).all()
 
     return render_template(
         "season.html",
@@ -1425,6 +1435,7 @@ def season_details(name, season, id):
         seasons=ordered_seasons,
         previous_season=previous_season,
         next_season=next_season,
+        social_videos=social_videos,
         seo=build_season_seo(series, current_season, episodes),
     )
 
@@ -2893,12 +2904,105 @@ def track_event():
         #     print("Video not found.")
         
 
+@main_bp.route("/report-broken-link", methods=["POST"])
+def report_broken_link():
+    """Accept a visitor report for a broken download or stream link."""
+    payload = request.get_json(silent=True) or request.form or {}
+    try:
+        video_id = int(payload.get("video_id") or 0)
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Invalid video ID."}), 400
+
+    video = AllVideo.query.filter_by(id=video_id, active=True).first()
+    if not video:
+        return jsonify({"ok": False, "error": "Title not found."}), 404
+
+    episode_id = None
+    raw_ep_id = payload.get("episode_id")
+    if raw_ep_id not in (None, "", 0, "0"):
+        try:
+            ep = Episode.query.get(int(raw_ep_id))
+            if ep:
+                episode_id = ep.id
+        except (TypeError, ValueError):
+            episode_id = None
+
+    def _opt_int(val):
+        try:
+            return int(val) if val not in (None, "") else None
+        except (TypeError, ValueError):
+            return None
+
+    season_number = _opt_int(payload.get("season_number"))
+    episode_number = _opt_int(payload.get("episode_number"))
+
+    allowed_reasons = {"dead_link", "wrong_file", "stream_error", "audio_subtitle", "other", "broken_link"}
+    reason = (payload.get("reason") or "dead_link").strip().lower()
+    if reason not in allowed_reasons:
+        reason = "other"
+
+    details = (payload.get("details") or "").strip()[:500] or None
+    page_url = (payload.get("page_url") or request.referrer or "").strip()[:500] or None
+    reporter_ip = (request.headers.get("CF-Connecting-IP") or request.remote_addr or "").strip()[:64] or None
+
+    existing = (
+        BrokenLinkReport.query
+        .filter_by(
+            video_id=video.id,
+            episode_id=episode_id,
+            reason=reason,
+            status="open",
+        )
+        .first()
+    )
+    if existing:
+        existing.report_count = (existing.report_count or 1) + 1
+        existing.updated_at = datetime.utcnow()
+        if details:
+            existing.details = details
+        if page_url:
+            existing.page_url = page_url
+        db.session.commit()
+        return jsonify({
+            "ok": True,
+            "report_id": existing.id,
+            "report_count": existing.report_count,
+            "message": "Thanks! We added your report to our priority fix queue.",
+        }), 200
+
+    report = BrokenLinkReport(
+        video_id=video.id,
+        episode_id=episode_id,
+        season_number=season_number,
+        episode_number=episode_number,
+        reason=reason,
+        details=details,
+        page_url=page_url,
+        reporter_ip=reporter_ip,
+        status="open",
+        report_count=1,
+    )
+    db.session.add(report)
+    db.session.commit()
+    return jsonify({
+        "ok": True,
+        "report_id": report.id,
+        "report_count": 1,
+        "message": "Thanks! Our team has been notified and will fix this link soon.",
+    }), 201
+
+
 @main_bp.route("/social")
 def social_page():
-    # Cap before Python ranking to avoid full table scan when SocialVideo grows
-    social_videos = SocialVideo.query.filter(
-        SocialVideo.active == True
-    ).order_by(SocialVideo.featured.desc(), SocialVideo.created_at.desc()).limit(200).all()
+    # Cap before Python ranking and eager-load linked videos to avoid N+1 queries
+    social_videos = (
+        SocialVideo.query
+        .options(joinedload(SocialVideo.all_videos))
+        .filter(SocialVideo.active == True)
+        .order_by(SocialVideo.featured.desc(), SocialVideo.created_at.desc())
+        .limit(200)
+        .all()
+    )
     social_videos = rank_social_videos(social_videos)
     return render_template(
         "social.html",
@@ -2910,6 +3014,4 @@ def social_page():
             keywords=["movie edits", "TikTok", "YouTube", "trailers"],
         ),
     )
-        
 
-    # app.run(debug=True, host="0.0.0.0", port=5000)

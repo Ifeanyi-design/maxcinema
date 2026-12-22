@@ -5,15 +5,13 @@
     {% include 'admin/sidebar.html' %}
     <div class="flex-1 overflow-y-auto p-4 pt-[70px] md:p-8">
 
-<div class="mx-auto max-w-4xl">
+<div class="mx-auto max-w-5xl">
 
     <div class="admin-page-header">
         <div>
             <h1 class="admin-page-title">Auto-Import from TMDB</h1>
             <p class="admin-page-subtitle">
-                Both forms <strong class="font-semibold text-gray-300">write to the database immediately</strong> — there is no preview step.
-                Re-importing the same title is safe: new episodes are added, existing ones are refreshed,
-                and your download links are never touched.
+                Search TMDB by title right here or paste a TMDB ID / link. Re-importing an existing title safely refreshes metadata without touching download links.
             </p>
         </div>
         <a href="{{ url_for('admin.dashboard') }}" class="admin-btn admin-btn-neutral">
@@ -24,22 +22,74 @@
         </a>
     </div>
 
+    {% if imported_video %}
+    <div class="mb-6 rounded-xl border border-emerald-700 bg-emerald-950/50 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-emerald-400">Ready for Next Step</p>
+            <p class="text-base font-bold text-white mt-0.5">
+                {{ imported_video.name }}
+                <span class="ml-2 text-xs px-2 py-0.5 rounded-full {{ 'bg-emerald-700 text-white' if imported_video.active else 'bg-amber-800 text-amber-200' }}">
+                    {{ 'Live' if imported_video.active else 'Draft' }}
+                </span>
+            </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            {% if imported_video.type == 'series' %}
+                <a href="{{ url_for('admin.view_series_specific', prev='series', name=imported_video.slug, id=imported_video.id) }}"
+                   class="admin-btn admin-btn-primary text-xs">Manage Seasons &amp; Episodes →</a>
+            {% else %}
+                <a href="{{ url_for('admin.edit_video', prev='movie', video_id=imported_video.id) }}"
+                   class="admin-btn admin-btn-primary text-xs">Add Download Link / Edit →</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- LIVE TMDB SEARCH -->
+    <section class="admin-card mb-6">
+        <div class="admin-card-header">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400">Search TMDB by Title</h2>
+            <span class="text-xs text-gray-500">Click any result to populate the import form</span>
+        </div>
+        <div class="admin-card-body">
+            <form id="tmdbSearchForm" class="flex flex-col sm:flex-row gap-3">
+                <input id="tmdbSearchQuery" type="text" value="{{ prefill_q or '' }}"
+                       placeholder="Search movie or TV series title (e.g. Stranger Things, Dune)..."
+                       class="admin-input flex-1">
+                <select id="tmdbSearchType" class="admin-input sm:w-40">
+                    <option value="multi">Movies &amp; Series</option>
+                    <option value="movie">Movies Only</option>
+                    <option value="series">Series Only</option>
+                </select>
+                <button type="submit" id="tmdbSearchBtn" class="admin-btn admin-btn-primary shrink-0">
+                    Search TMDB
+                </button>
+            </form>
+            <p id="tmdbSearchStatus" class="text-xs text-gray-400 mt-2 hidden"></p>
+            <div id="tmdbSearchResults" class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4 hidden"></div>
+        </div>
+    </section>
+
     <!-- MOVIE -->
     <section class="admin-card mb-6">
         <div class="admin-card-header">
             <h2 class="text-sm font-bold uppercase tracking-wider text-blue-400">Import Movie</h2>
-            <span class="text-xs text-gray-500">Saved as an inactive draft</span>
+            <span class="text-xs text-gray-500">Choose Live or Draft status</span>
         </div>
         <div class="admin-card-body">
-            <form method="POST" class="flex flex-col gap-3 sm:flex-row">
+            <form method="POST" class="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="type" value="movie">
-                <input type="text" name="tmdb_id" placeholder="TMDB ID or link (e.g. 550)"
+                <input id="movie-tmdb-id" type="text" name="tmdb_id" placeholder="TMDB ID or link (e.g. 550)"
                        class="admin-input flex-1" required>
+                <select name="publish_mode" class="admin-input sm:w-40" aria-label="Movie publish status">
+                    <option value="live">Publish Live</option>
+                    <option value="draft">Save as Draft</option>
+                </select>
                 <button type="submit" class="admin-btn admin-btn-primary shrink-0">Import Movie</button>
             </form>
             <p class="admin-help">
-                Imported as an inactive draft — review it and set it live from the movie list when you are ready.
+                Choose <strong>Save as Draft</strong> if you want to add download links before making the page public.
             </p>
         </div>
     </section>
@@ -55,7 +105,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="type" value="series">
 
-                <div class="md:col-span-2">
+                <div>
                     <label for="series-tmdb-id" class="admin-label">TMDB ID</label>
                     <input id="series-tmdb-id" type="text" name="tmdb_id"
                            placeholder="e.g. 66732 or https://www.themoviedb.org/tv/66732"
@@ -64,13 +114,19 @@
                 </div>
 
                 <div>
+                    <label for="series-publish-mode" class="admin-label">Initial Visibility (for new series)</label>
+                    <select id="series-publish-mode" name="publish_mode" class="admin-input">
+                        <option value="live">Publish Live</option>
+                        <option value="draft">Save as Draft</option>
+                    </select>
+                    <p class="admin-help">Existing series keep their current active status.</p>
+                </div>
+
+                <div>
                     <label for="series-seasons" class="admin-label">Seasons (optional)</label>
                     <input id="series-seasons" type="text" name="seasons" placeholder="e.g. 3 or 1, 2" class="admin-input">
                     <p class="admin-help">
                         Leave blank to import <strong class="font-semibold">all</strong> seasons.
-                        <code class="rounded bg-gray-800 px-1 text-gray-300">3</code>,
-                        <code class="rounded bg-gray-800 px-1 text-gray-300">1, 2</code> and
-                        <code class="rounded bg-gray-800 px-1 text-gray-300">Season 3</code> are all accepted.
                     </p>
                 </div>
 
@@ -78,9 +134,7 @@
                     <label for="series-episodes" class="admin-label">Episode range (optional)</label>
                     <input id="series-episodes" type="text" name="episodes" placeholder="e.g. 14-17" class="admin-input">
                     <p class="admin-help">
-                        Applies to <strong class="font-semibold">every season selected above</strong>.
-                        Blank or <code class="rounded bg-gray-800 px-1 text-gray-300">All</code> means every episode.
-                        Anything unclear is rejected instead of guessed.
+                        Applies to <strong class="font-semibold">every season selected above</strong>. Blank means all episodes.
                     </p>
                 </div>
 
@@ -104,28 +158,146 @@
                 </li>
                 <li class="flex gap-2.5">
                     <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gray-600"></span>
-                    Existing episodes get their title, runtime, air date and artwork refreshed; blank descriptions and thumbnails are filled in.
-                </li>
-                <li class="flex gap-2.5">
-                    <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gray-600"></span>
                     Download links, storage servers, view counts and hand-written copy are never overwritten.
                 </li>
-                <li class="flex gap-2.5">
-                    <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gray-600"></span>
-                    If nothing changed, the result is reported as a warning instead of a success — no more silent no-ops.
-                </li>
             </ul>
-            <p class="mt-4 border-t border-gray-800 pt-4 text-sm text-gray-400">
-                Get the ID from
-                <a href="https://www.themoviedb.org/" target="_blank" rel="noopener" class="font-semibold text-amber-400 underline decoration-amber-400/40 hover:text-amber-300">TheMovieDB.org</a>.
-                For <em>Stranger Things</em> the URL is
-                <code class="rounded bg-gray-800 px-1 text-gray-300">themoviedb.org/tv/66732</code>,
-                so the ID is <strong class="font-semibold text-gray-200">66732</strong>.
-            </p>
         </div>
     </section>
 
 </div>
     </div>
 </div>
+
+<script>
+(function () {
+    const form = document.getElementById('tmdbSearchForm');
+    const queryInput = document.getElementById('tmdbSearchQuery');
+    const typeSelect = document.getElementById('tmdbSearchType');
+    const statusEl = document.getElementById('tmdbSearchStatus');
+    const resultsEl = document.getElementById('tmdbSearchResults');
+    const movieIdInput = document.getElementById('movie-tmdb-id');
+    const seriesIdInput = document.getElementById('series-tmdb-id');
+    if (!form) return;
+
+    const SEARCH_URL = "{{ url_for('admin.admin_tmdb_search') }}";
+
+    function createCard(item) {
+        const card = document.createElement('div');
+        card.className = 'flex gap-3 rounded-xl border border-gray-800 bg-gray-900/80 p-3';
+
+        if (item.poster) {
+            const img = document.createElement('img');
+            img.src = item.poster;
+            img.alt = item.title;
+            img.className = 'w-14 h-20 object-cover rounded-lg shrink-0 bg-gray-800';
+            card.appendChild(img);
+        }
+
+        const body = document.createElement('div');
+        body.className = 'min-w-0 flex-1 flex flex-col justify-between';
+
+        const top = document.createElement('div');
+        const titleRow = document.createElement('div');
+        titleRow.className = 'flex items-center gap-2 flex-wrap';
+
+        const title = document.createElement('p');
+        title.className = 'font-bold text-sm text-white truncate';
+        title.textContent = item.title + (item.year ? ' (' + item.year + ')' : '');
+        titleRow.appendChild(title);
+
+        const badge = document.createElement('span');
+        badge.className = 'text-[10px] font-black uppercase px-2 py-0.5 rounded-full ' +
+            (item.type === 'series' ? 'bg-emerald-900 text-emerald-200' : 'bg-blue-900 text-blue-200');
+        badge.textContent = item.type;
+        titleRow.appendChild(badge);
+
+        if (item.in_library) {
+            const libBadge = document.createElement('span');
+            libBadge.className = 'text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-900 text-amber-200';
+            libBadge.textContent = 'In Library';
+            titleRow.appendChild(libBadge);
+        }
+
+        top.appendChild(titleRow);
+
+        const meta = document.createElement('p');
+        meta.className = 'text-xs text-gray-400 mt-1 line-clamp-2';
+        meta.textContent = item.overview || ('TMDB #' + item.tmdb_id);
+        top.appendChild(meta);
+        body.appendChild(top);
+
+        const actions = document.createElement('div');
+        actions.className = 'flex flex-wrap gap-2 mt-2';
+
+        const useBtn = document.createElement('button');
+        useBtn.type = 'button';
+        useBtn.className = 'px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-xs';
+        useBtn.textContent = 'Use ID #' + item.tmdb_id;
+        useBtn.addEventListener('click', function () {
+            if (item.type === 'series' && seriesIdInput) {
+                seriesIdInput.value = String(item.tmdb_id);
+                seriesIdInput.focus();
+                seriesIdInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else if (movieIdInput) {
+                movieIdInput.value = String(item.tmdb_id);
+                movieIdInput.focus();
+                movieIdInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+        actions.appendChild(useBtn);
+
+        if (item.in_library && item.library_url) {
+            const editLink = document.createElement('a');
+            editLink.href = item.library_url;
+            editLink.className = 'px-2.5 py-1 rounded-lg bg-gray-700 hover:bg-gray-600 text-white font-semibold text-xs';
+            editLink.textContent = 'Open in Library';
+            actions.appendChild(editLink);
+        }
+
+        body.appendChild(actions);
+        card.appendChild(body);
+        return card;
+    }
+
+    async function runSearch() {
+        const q = queryInput.value.trim();
+        if (q.length < 2) {
+            statusEl.textContent = 'Type at least 2 characters to search TMDB.';
+            statusEl.classList.remove('hidden');
+            return;
+        }
+        statusEl.textContent = 'Searching TMDB…';
+        statusEl.classList.remove('hidden');
+        resultsEl.innerHTML = '';
+        resultsEl.classList.add('hidden');
+
+        try {
+            const res = await fetch(SEARCH_URL + '?q=' + encodeURIComponent(q) + '&type=' + encodeURIComponent(typeSelect.value));
+            const data = await res.json();
+            if (!data.ok) {
+                statusEl.textContent = data.error || 'Search failed.';
+                return;
+            }
+            if (!data.results || data.results.length === 0) {
+                statusEl.textContent = 'No TMDB matches found for "' + q + '".';
+                return;
+            }
+            statusEl.textContent = 'Found ' + data.results.length + ' result(s). Click "Use ID" to populate the matching import form.';
+            data.results.forEach(item => resultsEl.appendChild(createCard(item)));
+            resultsEl.classList.remove('hidden');
+        } catch (err) {
+            statusEl.textContent = 'Network error searching TMDB.';
+        }
+    }
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        runSearch();
+    });
+
+    if (queryInput.value.trim().length >= 2) {
+        runSearch();
+    }
+})();
+</script>
 {% endblock %}

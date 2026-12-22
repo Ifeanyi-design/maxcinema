@@ -295,6 +295,11 @@ ad_configuration=ad_configuration,
     from .seo_maintenance import seo_cli
     app.cli.add_command(seo_cli)
 
+    from .social_sync import social_cli, social_sync_api_bp
+    app.cli.add_command(social_cli)
+    app.register_blueprint(social_sync_api_bp)
+    csrf.exempt(social_sync_api_bp)
+
     from .agent_api import agent_api_bp
     app.register_blueprint(agent_api_bp)
     csrf.exempt(agent_api_bp)

@@ -301,10 +301,17 @@
               {% endif %}
             </div>
 
-            {# WARNING MESSAGE #}
+            {# WARNING MESSAGE & REPORT BROKEN LINK #}
             {% if not is_coming_soon and not is_missing_file %}
-            <div class="text-sm text-red-600 mt-2 mb-12 font-medium bg-red-50 p-3 rounded border border-red-200">
+            <div class="text-sm text-red-600 mt-2 mb-3 font-medium bg-red-50 p-3 rounded border border-red-200 dark:bg-red-950/40 dark:border-red-900/50 dark:text-red-200">
               <p><i class="fas fa-exclamation-triangle mr-1"></i> <span class="font-bold">NOTE:</span> You may see an ad page — press <span class="font-bold">BACK</span> and click again. Your download starts on the <span class="font-bold">download page</span>.</p>
+            </div>
+            {% set report_episode = current_episode if det == 'series' and current_episode is defined else none %}
+            {% set report_season_num = season if det == 'series' and season is defined else none %}
+            {% set report_episode_num = episode if det == 'series' and episode is defined else none %}
+            {% set report_dark = false %}
+            <div class="mb-10">
+              {% include 'partials/report_broken_link.html' %}
             </div>
             {% endif %}
             {# --- DOWNLOAD SECTION END --- #}

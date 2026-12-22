@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from datetime import datetime
 
@@ -526,30 +526,62 @@ def competition_standings(slug):
 # links) or add genuinely verified entries here.
 _CURATED_HIGHLIGHTS = []
 
+_SPORTS_HIGHLIGHT_KEYWORDS = (
+    "football", "soccer", "sports", "sport", "goal", "goals", "match",
+    "highlight", "highlights", "premier league", "champions league", "ucl",
+    "laliga", "la liga", "serie a", "bundesliga", "afcon", "world cup",
+    "arsenal", "chelsea", "liverpool", "man city", "man utd", "real madrid",
+    "barcelona", "psg", "bayern", "messi", "ronaldo", "mbappe", "haaland",
+    "nba", "basketball", "ufc", "boxing", "f1",
+)
+
+
+def _is_sports_social_video(sv):
+    """Return True only for sports/football SocialVideo items (never movie/series edits)."""
+    if getattr(sv, "all_videos", None):
+        return False
+    haystack = " ".join([
+        (sv.tags or ""),
+        (sv.title or ""),
+        (sv.description or ""),
+    ]).lower()
+    return any(kw in haystack for kw in _SPORTS_HIGHLIGHT_KEYWORDS)
+
+
 @api_bp.route("/highlights")
 def highlights():
-    """Return football highlights - merges SocialVideo edits with curated fallback."""
+    """Return football highlights - merges sports-tagged SocialVideo edits with curated fallback."""
     highlights = []
     try:
         from ..models import SocialVideo
-        # Pull recent active social videos that are football-related or general edits
-        social_videos = SocialVideo.query.filter_by(active=True).order_by(SocialVideo.created_at.desc()).limit(20).all()
+        social_videos = (
+            SocialVideo.query
+            .filter_by(active=True)
+            .order_by(SocialVideo.created_at.desc())
+            .limit(60)
+            .all()
+        )
         for sv in social_videos:
-            # Map SocialVideo to highlight shape
+            if not _is_sports_social_video(sv):
+                continue
             vid = sv.platform_id or sv.id
-            # Extract youtube id if platform youtube, else use platform_id
             highlights.append({
                 "id": str(vid),
                 "title": sv.title,
-                "competition": "MaxCinema Edit",
-                "duration": "02:30",
+                "competition": "MaxCinema Sports",
+                "duration": (
+                    f"{sv.duration_seconds // 60:02d}:{sv.duration_seconds % 60:02d}"
+                    if getattr(sv, "duration_seconds", None) else "02:30"
+                ),
                 "channel": "MaxCinema" if sv.platform == "youtube" else "MaxCinema TikTok",
-                "tags": (sv.tags.split(",") if sv.tags else [sv.platform]) if sv.tags else [sv.platform, sv.title.lower().split(" ")[0] if sv.title else "football"],
+                "tags": [t.strip() for t in sv.tags.split(",") if t.strip()] if sv.tags else [sv.platform, "football"],
                 "video_url": sv.video_url,
                 "thumbnail_url": sv.thumbnail_url or (f"https://img.youtube.com/vi/{sv.platform_id}/hqdefault.jpg" if sv.platform == "youtube" else None),
                 "published_at": _iso(sv.published_at or sv.created_at),
                 "platform": sv.platform,
             })
+            if len(highlights) >= 20:
+                break
     except Exception:
         pass
     # Merge curated - if we have social highlights, put them first, then curated to fill up to 20
