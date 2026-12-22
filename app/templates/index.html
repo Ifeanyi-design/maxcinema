@@ -17,7 +17,8 @@
 
 {% block content %}
 <header class="mx-auto mt-5 mb-6 max-w-[1600px] px-2 lg:px-4">
-    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#140406] via-[#260609] to-[#0d0d12] text-white border border-white/10 shadow-xl px-5 py-6 md:px-8 md:py-8">
+    <div class="mc-snow-card mc-snow-card-lg relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#140406] via-[#260609] to-[#0d0d12] text-white border border-white/10 shadow-xl px-5 py-6 md:px-8 md:py-8">
+        <div class="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-[#830506]/30 blur-3xl"></div>
         <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div class="max-w-2xl">
                 <div class="flex flex-wrap items-center gap-2 mb-2">
@@ -52,7 +53,7 @@
             {% if features and page == 1 %}
             {% set hero_pick = features[0] %}
             <a href="{{ video_entry_url(hero_pick) }}"
-               class="group flex items-center gap-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 p-3 transition max-w-md lg:w-[340px] shrink-0">
+               class="mc-snow-card group relative overflow-hidden flex items-center gap-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 p-3 transition max-w-md lg:w-[340px] shrink-0">
                 <img src="{{ hero_pick.image }}"
                      alt="{{ hero_pick.name }}"
                      fetchpriority="high"
@@ -156,10 +157,10 @@
     <div id="comingSoonRail" class="flex overflow-x-auto gap-3 p-3 rounded-b-2xl scrollbar-hide scroll-smooth">
         {% for u in upcoming_titles %}
             <a href="{{ u.url or (url_for('main.series_details', det='series', name=(u.slug or u.name), id=u.id, season=u.season or 1, episode=u.episode or 1) if u.type == 'series' else url_for('main.movie_details', det='movie', name=(u.slug or u.name), id=u.id)) }}"
-           class="download-ad-trigger group flex-none w-[140px] md:w-[170px] bg-white dark:bg-[#1b1b22] rounded-xl border border-gray-100 dark:border-white/10 shadow-sm hover:shadow-lg transition-all hover:-translate-y-0.5 overflow-hidden">
+           class="mc-snow-card download-ad-trigger group flex-none w-[140px] md:w-[170px] bg-white dark:bg-[#17171f] rounded-xl border border-gray-100 dark:border-white/10 hover:border-[#830506]/40 dark:hover:border-red-500/40 shadow-sm hover:shadow-lg transition-all hover:-translate-y-0.5 overflow-hidden">
             <div class="relative aspect-[2/3] bg-gray-100 dark:bg-white/5">
                 <img src="{{ u.image }}" alt="{{ u.name }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" decoding="async">
-                <span class="absolute top-2 right-2 bg-black/75 text-white text-[8px] font-black px-2 py-0.5 rounded uppercase">{{ u.badge or u.type }}</span>
+                <span class="absolute top-3 right-2 z-20 bg-black/75 text-white text-[8px] font-black px-2 py-0.5 rounded uppercase">{{ u.badge or u.type }}</span>
             </div>
             <div class="p-2">
                 <p class="text-[11px] font-bold text-gray-900 dark:text-gray-100 line-clamp-2 leading-tight min-h-[30px]">{{ u.title or u.name }}</p>
@@ -228,21 +229,22 @@
         <div id="featurecontain" class="flex overflow-x-auto gap-4 md:gap-6 w-full scroll-smooth snap-x scrollbar-hide pb-2">
             {% for featured in features %}
                 <a href="{{ video_entry_url(featured) }}"
-                   class="download-ad-trigger relative group flex flex-col flex-none w-[150px] md:w-[200px] snap-start overflow-hidden bg-white dark:bg-[#141418] rounded-xl hover:-translate-y-1 transition-transform duration-300">
+                   class="mc-snow-card download-ad-trigger relative group flex flex-col flex-none w-[150px] md:w-[200px] snap-start overflow-hidden bg-white dark:bg-[#17171f] rounded-xl border border-gray-100 dark:border-white/10 hover:border-[#830506]/40 dark:hover:border-red-500/40 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                     
-                    <div class="absolute top-2 left-2 z-20 bg-white/90 dark:bg-black/80 backdrop-blur-md text-gray-900 dark:text-white border border-gray-200 dark:border-white/15 rounded-lg px-2 py-1 flex items-center gap-1 shadow-sm">
+                    <div class="absolute top-3 left-2 z-20 bg-white/95 dark:bg-black/80 backdrop-blur-md text-gray-900 dark:text-white border border-gray-200 dark:border-white/15 rounded-lg px-2 py-1 flex items-center gap-1 shadow-sm">
                         <i class="fas fa-star text-yellow-500 text-[10px]" aria-hidden="true"></i>
                         <span class="text-[10px] font-black">{{ featured.rating | round(1) }}</span>
                     </div>
 
-                    <div class="relative w-full aspect-[2/3] rounded-xl overflow-hidden shadow-sm border border-gray-100 dark:border-white/10 bg-gray-100 dark:bg-white/5">
+                    <div class="relative w-full aspect-[2/3] overflow-hidden bg-gray-100 dark:bg-white/5">
                         <img src="{{ featured.image }}" 
                              alt="{{ featured.name }}" 
                              class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                              {% if loop.index > 4 %}fetchpriority="low" loading="lazy"{% else %}loading="eager"{% endif %}
                              decoding="async">
+                        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/55 via-black/15 to-transparent"></div>
                         {% if (now.date() - featured.date_added.date()).days <= 7 %}
-                        <span class="absolute top-2 right-2 bg-[#830506] text-white text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide">New</span>
+                        <span class="absolute top-3 right-2 z-20 bg-[#830506] text-white text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide shadow">New</span>
                         {% endif %}
                         
                         <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-300">
@@ -252,13 +254,13 @@
                         </div>
                     </div>
 
-                    <div class="pt-3 px-1 flex flex-col flex-grow">
+                    <div class="p-2.5 flex flex-col flex-grow">
                         <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 line-clamp-1 group-hover:text-[#830506] dark:group-hover:text-red-400 transition-colors">
                             {{ featured.name }}
                         </h3>
                         <div class="flex justify-between items-center text-[10px] text-gray-500 dark:text-gray-400 mt-1 font-bold uppercase tracking-wider">
                             <span>{{ featured.date_added.strftime('%Y') }}</span>
-                            <span class="flex items-center gap-1"><i class="fas fa-comment text-[8px]" aria-hidden="true"></i> {{ featured.total_comment }}</span>
+                            <span class="flex items-center gap-1"><i class="fas fa-comment text-[8px] text-[#830506] dark:text-red-400" aria-hidden="true"></i> {{ featured.total_comment }}</span>
                         </div>
                     </div>
                 </a>
@@ -303,22 +305,22 @@
 
         <div id="RecentlyAddedbox" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 py-6 bg-white dark:bg-[#141418] px-3 md:px-6 border-x border-b border-gray-100 dark:border-white/10 rounded-b-2xl shadow-sm">
             {% if featured_social %}
-            <a class="group relative flex flex-col rounded-xl overflow-hidden bg-white border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 cursor-pointer"
+            <a class="mc-snow-card group relative flex flex-col rounded-xl overflow-hidden bg-white dark:bg-[#17171f] border border-gray-100 dark:border-white/10 hover:border-[#830506]/40 dark:hover:border-red-500/40 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer"
                href="{{ featured_social.video_url }}" target="_blank" rel="noopener noreferrer" data-social-cta
                aria-label="{{ featured_social.title }} on {{ featured_social.platform }}">
-                <div class="relative w-full aspect-[2/3] overflow-hidden bg-gray-100">
+                <div class="relative w-full aspect-[2/3] overflow-hidden bg-gray-100 dark:bg-white/5">
                     {% if featured_social.thumbnail_url %}
                     <img src="{{ featured_social.thumbnail_url }}" alt="{{ featured_social.title }}" loading="lazy" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
                     {% else %}
-                    <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200">
-                        <svg viewBox="0 0 24 24" class="h-10 w-10 text-gray-300" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200 dark:from-[#1f1f2b] dark:to-[#13131a]">
+                        <svg viewBox="0 0 24 24" class="h-10 w-10 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </div>
                     {% endif %}
                     <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-60"></div>
-                    <div class="absolute top-2 left-2 z-10 flex items-center gap-1.5 bg-[#830506] text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-widest shadow-md">
+                    <div class="absolute top-3 left-2 z-20 flex items-center gap-1.5 bg-[#830506] text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-widest shadow-md">
                         <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> Featured
                     </div>
-                    <div class="absolute top-2 right-2 z-10">
+                    <div class="absolute top-3 right-2 z-20">
                         {% if featured_social.platform == 'youtube' %}
                         <span class="flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white shadow-lg ring-2 ring-white/30">
                             <svg viewBox="0 0 24 24" class="h-3 w-3" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
@@ -331,51 +333,52 @@
                     </div>
                     <div class="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 group-hover:bg-black/40 group-hover:opacity-100 transition-all duration-300">
                         <div class="h-11 w-11 rounded-full bg-white flex items-center justify-center shadow-xl scale-90 group-hover:scale-100 transition-transform duration-300">
-                            <i class="fa-solid fa-play text-[#830506] ml-0.5 text-sm"></i>
+                            <i class="fa-solid fa-play text-[#830506] ml-0.5 text-sm" aria-hidden="true"></i>
                         </div>
                     </div>
                     <div class="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/75 to-transparent">
                         <span class="inline-flex items-center gap-1 bg-white/20 backdrop-blur-md text-white text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide border border-white/20">
-                            <i class="fa-solid fa-wand-magic-sparkles text-[7px]"></i> Edit
+                            <i class="fa-solid fa-wand-magic-sparkles text-[7px]" aria-hidden="true"></i> Edit
                         </span>
                     </div>
                 </div>
-                <div class="p-3 flex flex-col flex-grow bg-gradient-to-b from-white to-gray-50/50">
-                    <p class="text-[9px] font-black text-[#830506] uppercase tracking-[0.15em] mb-1 flex items-center gap-1"><span class="w-2 h-0.5 bg-[#830506] rounded-full"></span> Watch Our Edit</p>
-                    <h3 class="text-gray-900 text-[13px] font-bold leading-tight line-clamp-2 group-hover:text-[#830506] transition-colors min-h-[36px]">{{ featured_social.title }}</h3>
-                    <span class="mt-2 inline-flex items-center gap-1 text-[10px] font-black text-gray-400 uppercase tracking-wide group-hover:text-[#830506] transition">Watch <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i></span>
+                <div class="p-3 flex flex-col flex-grow bg-gradient-to-b from-white to-gray-50/50 dark:from-[#17171f] dark:to-[#13131a]">
+                    <p class="text-[9px] font-black text-[#830506] dark:text-red-400 uppercase tracking-[0.15em] mb-1 flex items-center gap-1"><span class="w-2 h-0.5 bg-[#830506] dark:bg-red-400 rounded-full"></span> Watch Our Edit</p>
+                    <h3 class="text-gray-900 dark:text-gray-100 text-[13px] font-bold leading-tight line-clamp-2 group-hover:text-[#830506] dark:group-hover:text-red-400 transition-colors min-h-[36px]">{{ featured_social.title }}</h3>
+                    <span class="mt-2 inline-flex items-center gap-1 text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-wide group-hover:text-[#830506] dark:group-hover:text-red-400 transition">Watch <i class="fa-solid fa-arrow-up-right-from-square text-[9px]" aria-hidden="true"></i></span>
                 </div>
             </a>
             {% endif %}
 
             {% for item in items %}
                 {% if loop.index == 9 and ads and ads.smartlink_url %}
-                <a href="{{ ads.smartlink_url }}" target="_blank" rel="noopener nofollow" class="smartlink-trigger group flex flex-col rounded-xl overflow-hidden border-2 border-dashed border-gray-300 bg-white hover:border-[#830506] hover:shadow-md transition items-center justify-center p-4 text-center min-h-[280px]">
-                    <div class="w-12 h-12 rounded-full bg-[#830506]/10 flex items-center justify-center text-[#830506] mb-3"><i class="fa-solid fa-compass text-lg"></i></div>
+                <a href="{{ ads.smartlink_url }}" target="_blank" rel="noopener nofollow" class="smartlink-trigger group flex flex-col rounded-xl overflow-hidden border-2 border-dashed border-gray-300 dark:border-white/15 bg-white dark:bg-[#17171f] hover:border-[#830506] hover:shadow-md transition items-center justify-center p-4 text-center min-h-[280px]">
+                    <div class="w-12 h-12 rounded-full bg-[#830506]/10 dark:bg-[#830506]/25 flex items-center justify-center text-[#830506] dark:text-red-400 mb-3"><i class="fa-solid fa-compass text-lg" aria-hidden="true"></i></div>
                     <p class="text-[9px] font-black uppercase tracking-[0.18em] text-gray-400">Sponsored</p>
-                    <p class="text-sm font-black text-gray-900 mt-1">Discover Trending</p>
-                    <p class="text-xs text-gray-500 mt-1">Handpicked movies & series</p>
-                    <span class="mt-3 px-4 py-2 bg-[#830506] text-white rounded-full text-[10px] font-black uppercase tracking-widest">Explore →</span>
+                    <p class="text-sm font-black text-gray-900 dark:text-gray-100 mt-1">Discover Trending</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Handpicked movies &amp; series</p>
+                    <span class="mt-3 px-4 py-2 bg-[#830506] text-white rounded-full text-[10px] font-black uppercase tracking-widest">Explore &rarr;</span>
                 </a>
                 {% endif %}
                 {% set is_movie = item.__class__.__name__ == 'Movie' %}
                 {% set video = item.all_video if is_movie else item.season.series.all_video %}
-                <a class="group download-ad-trigger relative flex flex-col bg-white rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100 cursor-pointer"
+                <a class="group download-ad-trigger mc-snow-card relative flex flex-col bg-white dark:bg-[#17171f] rounded-xl shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden border border-gray-100 dark:border-white/10 hover:border-[#830506]/40 dark:hover:border-red-500/40 cursor-pointer"
                      href="{{ video_url(video, season=item.season.season_number if not is_movie else none, episode=item.episode_number if not is_movie else none) }}">
                     
-                    <div class="absolute top-2 left-2 z-40 bg-white/90 backdrop-blur-sm px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm border border-gray-200">
-                        <i class="fas fa-star text-yellow-500 text-[9px]"></i>
-                        <span class="text-[10px] font-black text-gray-900">{{ video.rating | round(1) }}</span>
+                    <div class="absolute top-3 left-2 z-20 bg-white/95 dark:bg-black/80 backdrop-blur-sm px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm border border-gray-200 dark:border-white/15">
+                        <i class="fas fa-star text-yellow-500 text-[9px]" aria-hidden="true"></i>
+                        <span class="text-[10px] font-black text-gray-900 dark:text-white">{{ video.rating | round(1) }}</span>
                     </div>
 
-                    <div class="relative w-full aspect-[2/3] overflow-hidden bg-gray-100">
-                        <img src="{{ video.image }}" alt="{{ video.name }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy">
+                    <div class="relative w-full aspect-[2/3] overflow-hidden bg-gray-100 dark:bg-white/5">
+                        <img src="{{ video.image }}" alt="{{ video.name }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" loading="lazy" decoding="async">
+                        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/55 via-black/15 to-transparent"></div>
                         {% if (now.date() - video.date_added.date()).days <= 7 %}
-                        <span class="absolute top-2 right-2 z-30 bg-[#830506] text-white text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide">New</span>
+                        <span class="absolute top-3 right-2 z-20 bg-[#830506] text-white text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wide shadow">New</span>
                         {% endif %}
                         
                         {% if not is_movie %}
-                            <div class="absolute bottom-2 right-2 z-30 flex flex-col gap-1 items-end">
+                            <div class="absolute bottom-2 right-2 z-20 flex flex-col gap-1 items-end">
                                 {% if item.season.completed %}
                                     <span class="bg-green-600 text-white text-[8px] font-black px-1.5 py-0.5 rounded shadow-md uppercase tracking-wide">Completed</span>
                                 {% endif %}
@@ -384,26 +387,28 @@
                         {% endif %}
 
                         <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-300">
-                            <i class="fa-solid fa-circle-play text-white text-5xl drop-shadow-lg transform scale-90 group-hover:scale-100 transition-transform"></i>
+                            <span class="w-11 h-11 rounded-full bg-[#830506]/95 text-white flex items-center justify-center shadow-lg border-2 border-white/80 transform scale-90 group-hover:scale-100 transition-transform">
+                                <i class="fa-solid fa-play text-sm ml-0.5" aria-hidden="true"></i>
+                            </span>
                         </div>
                     </div>
 
                     <div class="p-3 flex flex-col flex-grow">
     
-                        <h3 class="text-sm font-bold text-gray-900 line-clamp-2 group-hover:text-[#830506] transition-colors leading-5 h-10 overflow-hidden mb-2">
+                        <h3 class="text-sm font-bold text-gray-900 dark:text-gray-100 line-clamp-2 group-hover:text-[#830506] dark:group-hover:text-red-400 transition-colors leading-5 h-10 overflow-hidden mb-2">
                             {{ video.name }}
                         </h3>
 
-                        <div class="flex justify-between items-center text-[10px] font-bold text-gray-400 uppercase border-t pt-2 border-gray-50 mt-auto">
+                        <div class="flex justify-between items-center text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase border-t pt-2 border-gray-100 dark:border-white/10 mt-auto">
                             <span class="flex items-center gap-1">
-                                <i class="fas fa-calendar-alt text-[#830506]"></i>
+                                <i class="fas fa-calendar-alt text-[#830506] dark:text-red-400" aria-hidden="true"></i>
                                 {{ video.date_added.strftime('%Y') }}
                             </span>
-                            <span class="bg-gray-100 text-gray-600 px-2 py-0.5 rounded text-[9px] tracking-wide">
+                            <span class="bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-gray-200 px-2 py-0.5 rounded text-[9px] tracking-wide">
                                 {{ video.type }}
                             </span>
                             <span class="flex items-center gap-1">
-                                <i class="fas fa-comment text-[#830506]"></i>
+                                <i class="fas fa-comment text-[#830506] dark:text-red-400" aria-hidden="true"></i>
                                 {{ video.total_comment }}
                             </span>
                         </div>
@@ -423,7 +428,7 @@
             
             {% if ad_slot_enabled('homepage_sidebar', 'sidebar') %}
             <div class="w-full flex flex-col gap-4">
-                <div class="rounded-xl overflow-hidden shadow-sm border border-gray-100">
+                <div class="rounded-xl overflow-hidden shadow-sm border border-gray-100 dark:border-white/10">
                     {% set sidebar_ad_slot = 'homepage_sidebar' %}
                     {% include 'ads/sidebar.html' %}
                 </div>
@@ -437,27 +442,27 @@
             ] %}
 
             {% for cat in categories %}
-                <section id="{{ cat.id }}" class="flex flex-col w-full bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <section id="{{ cat.id }}" class="mc-snow-card flex flex-col w-full bg-white dark:bg-[#141418] rounded-xl shadow-sm border border-gray-100 dark:border-white/10 overflow-hidden">
                     <div class="w-full bg-[#830506] flex items-center justify-between px-4 py-3">
                         <h2 class="font-black text-white text-xs uppercase flex items-center gap-2 tracking-wide">
-                            <i class="fa-solid {{ cat.icon }}"></i> {{ cat.title }}
+                            <i class="fa-solid {{ cat.icon }}" aria-hidden="true"></i> {{ cat.title }}
                         </h2>
                     </div>
 
                     <div class="flex flex-col">
                         {% for item in cat.data %}
                         <a href="{% if cat.type == 'trailer' %}{{ url_for('main.watch_trailer', det='trailer_watch', name=item.slug) }}{% else %}{{ video_entry_url(item) }}{% endif %}"
-                            class="group flex items-center gap-3 p-2 hover:bg-gray-50 transition-colors cursor-pointer border-b border-gray-50 last:border-0">
+                            class="group flex items-center gap-3 p-2 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer border-b border-gray-100 dark:border-white/10 last:border-0">
                             
-                            <div class="flex-shrink-0 w-16 h-12 rounded overflow-hidden relative">
-                                <img src="{{ item.image }}" alt="{{ item.name }}" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
+                            <div class="flex-shrink-0 w-16 h-12 rounded overflow-hidden relative bg-gray-100 dark:bg-white/5">
+                                <img src="{{ item.image }}" alt="{{ item.name }}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
                             </div>
 
                             <div class="flex flex-col justify-center overflow-hidden">
-                                <h3 class="text-gray-900 text-[11px] font-bold line-clamp-1 group-hover:text-[#830506] transition-colors leading-tight">
+                                <h3 class="text-gray-900 dark:text-gray-100 text-[11px] font-bold line-clamp-1 group-hover:text-[#830506] dark:group-hover:text-red-400 transition-colors leading-tight">
                                     {{ item.name }}
                                 </h3>
-                                <div class="flex items-center gap-2 mt-1 text-[9px] text-gray-400 font-bold uppercase">
+                                <div class="flex items-center gap-2 mt-1 text-[9px] text-gray-500 dark:text-gray-400 font-bold uppercase">
                                     <span>{{ (item.updated_at or item.date_added).strftime('%b %d, %Y') }}</span>
                                 </div>
                             </div>
@@ -465,10 +470,10 @@
                         {% endfor %}
                     </div>
 
-                    <div class="p-2 bg-gray-50 border-t border-gray-100 text-center">
+                    <div class="p-2 bg-gray-50 dark:bg-white/5 border-t border-gray-100 dark:border-white/10 text-center">
                         <a href="{% if cat.type == 'trailer' %}{{ url_for('main.trailer') }}{% else %}{{ url_for('main.trending') }}{% endif %}"
-                        class="text-[10px] font-black text-[#830506] hover:underline uppercase tracking-widest">
-                            View All <i class="fa-solid fa-arrow-right ml-1"></i>
+                        class="text-[10px] font-black text-[#830506] dark:text-red-400 hover:underline uppercase tracking-widest">
+                            View All <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i>
                         </a>
                     </div>
                 </section>
@@ -479,40 +484,40 @@
 
 {% if social_videos %}
 <section class="mx-auto px-2 lg:px-4 max-w-[1600px] my-6">
-    <div class="bg-white rounded-2xl p-5 md:p-6 border border-gray-100 shadow-sm">
+    <div class="bg-white dark:bg-[#141418] rounded-2xl p-5 md:p-6 border border-gray-100 dark:border-white/10 shadow-sm">
         <div class="flex items-center justify-between mb-5">
             <div class="flex items-center gap-3">
                 <span class="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl bg-[#830506] text-white shadow-md">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/></svg>
                 </span>
                 <div>
-                    <p class="text-[10px] font-black text-[#830506] uppercase tracking-[0.18em] flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#830506] animate-pulse"></span> Latest from MaxCinema</p>
-                    <h3 class="text-gray-900 font-black text-base md:text-lg leading-none mt-0.5">Our Edits</h3>
+                    <p class="text-[10px] font-black text-[#830506] dark:text-red-400 uppercase tracking-[0.18em] flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#830506] dark:bg-red-400 animate-pulse"></span> Latest from MaxCinema</p>
+                    <h3 class="text-gray-900 dark:text-white font-black text-base md:text-lg leading-none mt-0.5">Our Edits</h3>
                 </div>
             </div>
             <a href="{{ url_for('main.social_page') }}"
-               class="inline-flex items-center gap-1.5 bg-gray-900 hover:bg-black text-white text-[10px] font-black px-4 py-2 rounded-full uppercase tracking-widest transition shadow-sm">
-                View All <i class="fa-solid fa-arrow-right text-[9px]"></i>
+               class="inline-flex items-center gap-1.5 bg-gray-900 dark:bg-white/10 hover:bg-[#830506] text-white text-[10px] font-black px-4 py-2 rounded-full uppercase tracking-widest transition shadow-sm">
+                View All <i class="fa-solid fa-arrow-right text-[9px]" aria-hidden="true"></i>
             </a>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-5">
             {% for sv in social_videos %}
             <a href="{{ sv.video_url }}" target="_blank" rel="noopener noreferrer" data-social-cta
-               class="group flex flex-col rounded-2xl overflow-hidden bg-white border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-gray-200 transition-all duration-300">
-                <div class="aspect-video relative overflow-hidden bg-gray-100">
+               class="mc-snow-card group flex flex-col rounded-2xl overflow-hidden bg-white dark:bg-[#17171f] border border-gray-100 dark:border-white/10 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-[#830506]/40 dark:hover:border-red-500/40 transition-all duration-300">
+                <div class="aspect-video relative overflow-hidden bg-gray-100 dark:bg-white/5">
                     {% if sv.thumbnail_url %}
                     <img src="{{ sv.thumbnail_url }}" alt="{{ sv.title }}"
                          class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                          loading="lazy">
                     {% else %}
-                    <div class="w-full h-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
-                        <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div class="w-full h-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-[#1f1f2b] dark:to-[#13131a] flex items-center justify-center">
+                        <svg class="w-10 h-10 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
                         </svg>
                     </div>
                     {% endif %}
                     <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                    <div class="absolute top-3 left-3">
+                    <div class="absolute top-3 left-3 z-20">
                         {% if sv.platform == 'youtube' %}
                         <span class="inline-flex items-center gap-1 bg-red-600 text-white text-[9px] font-black px-2.5 py-1 rounded-full shadow-lg uppercase tracking-wide"><span class="w-1.5 h-1.5 bg-white rounded-full"></span> YouTube</span>
                         {% else %}
@@ -521,15 +526,15 @@
                     </div>
                     <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
                         <div class="h-12 w-12 rounded-full bg-white flex items-center justify-center shadow-2xl scale-90 group-hover:scale-100 transition-transform duration-300">
-                            <i class="fa-solid fa-play text-[#830506] ml-0.5"></i>
+                            <i class="fa-solid fa-play text-[#830506] ml-0.5" aria-hidden="true"></i>
                         </div>
                     </div>
                 </div>
                 <div class="p-4 flex flex-col flex-grow">
-                    <h4 class="text-gray-900 text-[13px] font-bold leading-snug line-clamp-2 group-hover:text-[#830506] transition-colors min-h-[38px]">{{ sv.title }}</h4>
-                    <div class="mt-3 flex items-center justify-between pt-3 border-t border-gray-50">
-                        <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wide flex items-center gap-1"><i class="fa-regular fa-clock text-[10px]"></i> {{ sv.published_at.strftime('%b %d, %Y') if sv.published_at else sv.created_at.strftime('%b %d, %Y') }}</span>
-                        <span class="text-[10px] font-black text-[#830506] uppercase tracking-wide flex items-center gap-1 group-hover:gap-1.5 transition-all">Watch <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i></span>
+                    <h4 class="text-gray-900 dark:text-gray-100 text-[13px] font-bold leading-snug line-clamp-2 group-hover:text-[#830506] dark:group-hover:text-red-400 transition-colors min-h-[38px]">{{ sv.title }}</h4>
+                    <div class="mt-3 flex items-center justify-between pt-3 border-t border-gray-100 dark:border-white/10">
+                        <span class="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1"><i class="fa-regular fa-clock text-[10px]" aria-hidden="true"></i> {{ sv.published_at.strftime('%b %d, %Y') if sv.published_at else sv.created_at.strftime('%b %d, %Y') }}</span>
+                        <span class="text-[10px] font-black text-[#830506] dark:text-red-400 uppercase tracking-wide flex items-center gap-1 group-hover:gap-1.5 transition-all">Watch <i class="fa-solid fa-arrow-up-right-from-square text-[9px]" aria-hidden="true"></i></span>
                     </div>
                 </div>
             </a>
@@ -660,10 +665,10 @@
                 continueItems.slice(0, 8).forEach((it) => {
                     const a = document.createElement('a');
                     a.href = safeHref(it.url);
-                    a.className = 'group block flex-none w-[132px] md:w-[160px] rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition overflow-hidden bg-white';
+                    a.className = 'group block flex-none w-[132px] md:w-[160px] rounded-xl border border-gray-100 dark:border-white/10 shadow-sm hover:shadow-md transition overflow-hidden bg-white dark:bg-[#17171f]';
 
                     const imgWrap = document.createElement('div');
-                    imgWrap.className = 'relative h-[98px] md:h-[110px] bg-gray-100';
+                    imgWrap.className = 'relative h-[98px] md:h-[110px] bg-gray-100 dark:bg-white/5';
                     const img = document.createElement('img');
                     img.src = String(it.image || '');
                     img.alt = String(it.title || 'Untitled');
@@ -677,10 +682,10 @@
                     const body = document.createElement('div');
                     body.className = 'p-1.5';
                     const titleP = document.createElement('p');
-                    titleP.className = 'text-[11px] font-bold text-gray-900 line-clamp-1';
+                    titleP.className = 'text-[11px] font-bold text-gray-900 dark:text-gray-100 line-clamp-1';
                     titleP.textContent = String(it.title || 'Untitled');
                     const epP = document.createElement('p');
-                    epP.className = 'text-[9px] text-gray-500 font-bold uppercase';
+                    epP.className = 'text-[9px] text-gray-500 dark:text-gray-400 font-bold uppercase';
                     epP.textContent = `Resume Ep ${it.episode || '?'}`;
                     body.appendChild(titleP);
                     body.appendChild(epP);
@@ -701,10 +706,10 @@
                 watchlistItems.slice(0, 12).forEach((it) => {
                     const a = document.createElement('a');
                     a.href = safeHref(it.url);
-                    a.className = 'group block flex-none w-[88px] md:w-[110px] bg-white rounded-md overflow-hidden border border-gray-100 shadow-sm hover:shadow-md';
+                    a.className = 'group block flex-none w-[88px] md:w-[110px] bg-white dark:bg-[#17171f] rounded-md overflow-hidden border border-gray-100 dark:border-white/10 shadow-sm hover:shadow-md';
 
                     const imgWrap = document.createElement('div');
-                    imgWrap.className = 'relative h-[118px] md:h-[148px] bg-gray-100';
+                    imgWrap.className = 'relative h-[118px] md:h-[148px] bg-gray-100 dark:bg-white/5';
                     const img = document.createElement('img');
                     img.src = String(it.image || '');
                     img.alt = String(it.title || 'Untitled');
@@ -718,7 +723,7 @@
                     const body = document.createElement('div');
                     body.className = 'p-1.5';
                     const titleP = document.createElement('p');
-                    titleP.className = 'text-[10px] font-bold text-gray-900 line-clamp-1';
+                    titleP.className = 'text-[10px] font-bold text-gray-900 dark:text-gray-100 line-clamp-1';
                     titleP.textContent = String(it.title || 'Untitled');
                     body.appendChild(titleP);
 

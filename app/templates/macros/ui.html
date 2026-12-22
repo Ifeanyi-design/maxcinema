@@ -3,10 +3,10 @@
 {% macro media_card(video, href=None, badge=None, eager=False, show_year=True, show_comments=True) %}
 {% set card_href = href or video_entry_url(video) %}
 {% set card_badge = badge if badge is not none else (video.type or '') %}
-<a class="group download-ad-trigger relative flex flex-col bg-white dark:bg-[#141418] rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100 dark:border-white/10 hover:-translate-y-1 cursor-pointer"
+<a class="mc-snow-card group download-ad-trigger relative flex flex-col bg-white dark:bg-[#17171f] rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-gray-100 dark:border-white/10 hover:border-[#830506]/40 dark:hover:border-red-500/40 hover:-translate-y-1 cursor-pointer"
    href="{{ card_href }}">
     {% if video.rating is not none %}
-    <div class="absolute top-2 left-2 z-20 bg-white/90 dark:bg-black/80 backdrop-blur-sm px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm border border-gray-200 dark:border-white/15">
+    <div class="absolute top-3 left-2 z-20 bg-white/95 dark:bg-black/80 backdrop-blur-sm px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm border border-gray-200 dark:border-white/15">
         <i class="fas fa-star text-yellow-500 text-[9px]" aria-hidden="true"></i>
         <span class="text-[10px] font-black text-gray-900 dark:text-white">{{ video.rating | round(1) }}</span>
     </div>
@@ -17,6 +17,7 @@
              alt="{{ video.name }}"
              class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
              {% if eager %}fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}>
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/55 via-black/15 to-transparent"></div>
         <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-300">
             <span class="w-11 h-11 rounded-full bg-[#830506]/95 text-white flex items-center justify-center shadow-lg border-2 border-white/80 transform scale-90 group-hover:scale-100 transition-transform">
                 <i class="fa-solid fa-play text-sm ml-0.5" aria-hidden="true"></i>

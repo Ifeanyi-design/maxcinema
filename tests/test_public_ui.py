@@ -143,16 +143,41 @@ class PublicUiModernizationTests(unittest.TestCase):
         with patch.dict(os.environ, {"HOLIDAY_THEME_MODE": "on"}):
             html_on = self.client.get("/").get_data(as_text=True)
             self.assertIn('id="holiday-ribbon"', html_on)
+            self.assertIn("holiday-active", html_on)
+            self.assertIn('class="holiday-logo-hat"', html_on)
+            self.assertIn('id="holidaySnowCanvas"', html_on)
+            self.assertIn('id="holiday-snow-toggle"', html_on)
+            self.assertIn("mc-snow-card", html_on)
 
         with patch.dict(os.environ, {"HOLIDAY_THEME_MODE": "off"}):
             html_off = self.client.get("/").get_data(as_text=True)
             self.assertNotIn('id="holiday-ribbon"', html_off)
             self.assertNotIn("Holiday Edition", html_off)
+            self.assertNotIn("holiday-active", html_off)
+            self.assertNotIn('class="holiday-logo-hat"', html_off)
+            self.assertNotIn('id="holidaySnowCanvas"', html_off)
+
+    def test_header_menu_burger_theme_svgs_and_stylesheet_order(self):
+        html = self.client.get("/").get_data(as_text=True)
+        fa_idx = html.find("font-awesome/6.5.1/css/all.min.css")
+        style_idx = html.find("/static/css/style.css")
+        self.assertGreater(fa_idx, 0)
+        self.assertGreater(style_idx, fa_idx)
+
+        self.assertIn('class="mc-burger"', html)
+        self.assertIn("mc-burger-top", html)
+        self.assertNotIn('id="mobileNavIconOpen"', html)
+        self.assertNotIn('id="mobileNavIconClose"', html)
+        self.assertIn("mc-theme-icon-moon", html)
+        self.assertIn("mc-theme-icon-sun", html)
 
     def test_compiled_tailwind_css_uses_class_dark_mode(self):
         css_path = Path(self.app.static_folder) / "css" / "style.css"
         css = css_path.read_text(encoding="utf-8")
         self.assertIn(".dark\\:bg-\\[\\#0e0e13\\]:is(.dark *)", css)
+        self.assertIn(".mc-burger-top", css)
+        self.assertIn(".holiday-logo-hat", css)
+        self.assertIn(".mc-snow-card", css)
         self.assertNotIn("@media (prefers-color-scheme:dark){.dark\\:", css)
 
 

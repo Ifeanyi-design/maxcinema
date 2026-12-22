@@ -82,7 +82,7 @@
         }
     }
 
-    // Dismissible seasonal ribbon
+    // Dismissible seasonal ribbon + gentle snowfall overlay
     const holidayClose = document.getElementById("holiday-ribbon-close");
     const holidayRibbon = document.getElementById("holiday-ribbon");
     if (holidayClose && holidayRibbon) {
@@ -93,6 +93,118 @@
             } catch (e) {}
             updateHeaderHeight();
         });
+    }
+
+    const snowCanvas = document.getElementById("holidaySnowCanvas");
+    const snowToggleBtn = document.getElementById("holiday-snow-toggle");
+    if (snowCanvas) {
+        const SNOW_KEY = "maxcinema-snow-off";
+        const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        let snowDisabled = prefersReducedMotion;
+        try {
+            if (localStorage.getItem(SNOW_KEY) === "1") snowDisabled = true;
+        } catch (e) {}
+
+        let animId = null;
+        let flakes = [];
+        const ctx = snowCanvas.getContext ? snowCanvas.getContext("2d") : null;
+
+        function syncSnowToggleUi() {
+            document.documentElement.classList.toggle("holiday-snow-off", snowDisabled);
+            if (snowToggleBtn) {
+                snowToggleBtn.setAttribute("aria-pressed", String(!snowDisabled));
+                const lbl = snowToggleBtn.querySelector("[data-snow-label]");
+                if (lbl) lbl.textContent = snowDisabled ? "Snow Off" : "Snow";
+            }
+        }
+
+        function resizeSnow() {
+            if (!snowCanvas) return;
+            snowCanvas.width = window.innerWidth;
+            snowCanvas.height = window.innerHeight;
+            const targetCount = Math.min(48, Math.max(22, Math.floor(window.innerWidth / 34)));
+            flakes = Array.from({ length: targetCount }, () => ({
+                x: Math.random() * snowCanvas.width,
+                y: Math.random() * snowCanvas.height,
+                r: 1.4 + Math.random() * 2.6,
+                vy: 0.45 + Math.random() * 0.9,
+                vx: (Math.random() - 0.5) * 0.4,
+                wobble: Math.random() * Math.PI * 2,
+                opacity: 0.4 + Math.random() * 0.5,
+            }));
+        }
+
+        function drawSnow() {
+            if (snowDisabled || document.hidden || !ctx) {
+                animId = null;
+                return;
+            }
+            const isDark = document.documentElement.classList.contains("dark");
+            ctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+            for (let i = 0; i < flakes.length; i++) {
+                const f = flakes[i];
+                f.wobble += 0.015;
+                f.x += f.vx + Math.sin(f.wobble) * 0.35;
+                f.y += f.vy;
+                if (f.y > snowCanvas.height + 6) {
+                    f.y = -6;
+                    f.x = Math.random() * snowCanvas.width;
+                }
+                if (f.x > snowCanvas.width + 6) f.x = -6;
+                if (f.x < -6) f.x = snowCanvas.width + 6;
+
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fillStyle = isDark
+                    ? `rgba(255, 255, 255, ${f.opacity.toFixed(2)})`
+                    : `rgba(186, 230, 253, ${Math.min(0.85, f.opacity + 0.15).toFixed(2)})`;
+                ctx.fill();
+            }
+            animId = window.requestAnimationFrame(drawSnow);
+        }
+
+        function startSnow() {
+            if (snowDisabled || !ctx || animId !== null) return;
+            if (!flakes.length) resizeSnow();
+            animId = window.requestAnimationFrame(drawSnow);
+        }
+
+        function stopSnow() {
+            if (animId !== null) {
+                window.cancelAnimationFrame(animId);
+                animId = null;
+            }
+            if (ctx) ctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+        }
+
+        syncSnowToggleUi();
+        if (!snowDisabled) {
+            resizeSnow();
+            startSnow();
+        }
+
+        window.addEventListener("resize", () => {
+            if (!snowDisabled) resizeSnow();
+        });
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) stopSnow();
+            else startSnow();
+        });
+        if (snowToggleBtn) {
+            snowToggleBtn.addEventListener("click", () => {
+                snowDisabled = !snowDisabled;
+                try {
+                    if (snowDisabled) localStorage.setItem(SNOW_KEY, "1");
+                    else localStorage.removeItem(SNOW_KEY);
+                } catch (e) {}
+                syncSnowToggleUi();
+                if (snowDisabled) stopSnow();
+                else {
+                    resizeSnow();
+                    startSnow();
+                }
+            });
+        }
     }
 
     // Accessible Genres dropdown (click + Escape + outside click + fine-pointer hover preview)
@@ -132,18 +244,14 @@
         }
     }
 
-    // Mobile nav drawer
+    // Mobile nav drawer (pure CSS .mc-burger animates via aria-expanded)
     const menuBtn = document.getElementById("Mobile-nav-btn");
     const navMenu = document.getElementById("NavMenu");
-    const openIcon = menuBtn ? menuBtn.querySelector("[data-menu-open-icon]") : null;
-    const closeIcon = menuBtn ? menuBtn.querySelector("[data-menu-close-icon]") : null;
 
     function setMobileMenuOpen(open) {
         if (!menuBtn || !navMenu) return;
         navMenu.classList.toggle("hidden", !open);
         menuBtn.setAttribute("aria-expanded", String(open));
-        if (openIcon) openIcon.classList.toggle("hidden", open);
-        if (closeIcon) closeIcon.classList.toggle("hidden", !open);
         updateHeaderHeight();
     }
 
