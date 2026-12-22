@@ -4,113 +4,212 @@
 
     {% include 'admin/sidebar.html' %}
 
-    <div class="flex-1 p-8 overflow-y-auto relative pt-[70px]">
+    <div class="flex-1 p-4 md:p-8 overflow-y-auto relative pt-[70px]">
 
-        <div class="flex justify-between items-center z-40 py-4">
-            <div class="flex items-center gap-4">
+        <div class="flex flex-wrap justify-between items-center gap-3 py-3">
+            <div class="flex items-center gap-3">
                 <h1 class="admin-page-title">Social Videos</h1>
-                <span class="text-gray-400 text-sm mt-1">{{ total }} total</span>
+                <span class="text-gray-400 text-sm">{{ total }} total</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 border border-gray-700 text-gray-300">
+                    Sync mode: <strong class="text-amber-400">{{ publish_mode }}</strong>
+                </span>
             </div>
-            <div class="flex gap-2">
-                <a href="{{ url_for('admin.add_social_video') }}" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded text-xl">Add Social Video</a>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ url_for('admin.add_social_video') }}" class="admin-btn admin-btn-primary text-sm">+ Add Social Video</a>
                 <form method="POST" action="{{ url_for('admin.sync_youtube') }}" class="inline">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded text-xl" onclick="return confirm('Sync latest uploads from YouTube?')">Sync YouTube</button>
+                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold px-3.5 py-2 text-sm transition"
+                            onclick="return confirm('Check YouTube channel for new uploads? New clips will enter the Review Queue by default.')">
+                        Sync YouTube (Latest)
+                    </button>
+                </form>
+                <form method="POST" action="{{ url_for('admin.sync_youtube') }}" class="inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="full_backfill" value="1">
+                    <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-gray-700 hover:bg-gray-600 text-white font-semibold px-3.5 py-2 text-sm transition"
+                            onclick="return confirm('Run full YouTube channel backfill via Data API v3?')">
+                        Full Backfill
+                    </button>
                 </form>
             </div>
         </div>
 
+        {% if sync_status %}
+        <div class="mb-4 rounded-xl border border-gray-800 bg-gray-900/80 px-4 py-3 text-xs text-gray-300 flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <span class="font-bold uppercase tracking-wider text-gray-400">Last YouTube Sync:</span>
+                <span class="ml-1 font-semibold {{ 'text-amber-400' if sync_status.status == 'running' else ('text-red-400' if sync_status.status == 'failed' else 'text-emerald-400') }}">
+                    {{ sync_status.status }}
+                </span>
+                {% if sync_status.finished_at %}
+                    <span class="text-gray-500 ml-2">{{ sync_status.finished_at.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+                {% endif %}
+                {% if sync_status.last_summary %}
+                    <span class="text-gray-400 ml-2">
+                        · discovered {{ sync_status.last_summary.get('discovered', 0) }},
+                        imported {{ sync_status.last_summary.get('imported', 0) }},
+                        queued {{ sync_status.last_summary.get('review_queued', 0) }}
+                    </span>
+                {% endif %}
+                {% if sync_status.last_error %}
+                    <span class="text-red-400 ml-2">· Error: {{ sync_status.last_error }}</span>
+                {% endif %}
+            </div>
+            <span class="text-gray-500">By: {{ sync_status.locked_by or 'system' }}</span>
+        </div>
+        {% endif %}
+
         <!-- Filters -->
-        <div class="flex flex-wrap gap-2 mb-6 mt-2">
-            <a href="{{ url_for('admin.view_social_videos') }}" class="px-3 py-1 rounded text-sm {{ 'bg-yellow-500 text-black' if not current_platform and not current_status else 'bg-gray-700 hover:bg-gray-600' }}">All ({{ total }})</a>
-            <a href="{{ url_for('admin.view_social_videos', platform='youtube') }}" class="px-3 py-1 rounded text-sm {{ 'bg-red-600 text-white' if current_platform == 'youtube' else 'bg-gray-700 hover:bg-gray-600' }}">YouTube ({{ total_youtube }})</a>
-            <a href="{{ url_for('admin.view_social_videos', platform='tiktok') }}" class="px-3 py-1 rounded text-sm {{ 'bg-gray-900 text-white border border-gray-500' if current_platform == 'tiktok' else 'bg-gray-700 hover:bg-gray-600' }}">TikTok ({{ total_tiktok }})</a>
-            <span class="border-l border-gray-600 mx-1"></span>
-            <a href="{{ url_for('admin.view_social_videos', status='active') }}" class="px-3 py-1 rounded text-sm {{ 'bg-green-600 text-white' if current_status == 'active' else 'bg-gray-700 hover:bg-gray-600' }}">Active ({{ total_active }})</a>
-            <a href="{{ url_for('admin.view_social_videos', status='featured') }}" class="px-3 py-1 rounded text-sm {{ 'bg-purple-600 text-white' if current_status == 'featured' else 'bg-gray-700 hover:bg-gray-600' }}">Featured ({{ total_featured }})</a>
+        <div class="flex flex-wrap gap-2 mb-5 mt-2">
+            <a href="{{ url_for('admin.view_social_videos') }}" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ 'bg-yellow-500 text-black' if not current_platform and not current_status else 'bg-gray-800 text-gray-300 hover:bg-gray-700' }}">All ({{ total }})</a>
+            <a href="{{ url_for('admin.view_social_videos', status='pending_review') }}" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ 'bg-amber-500 text-black' if current_status == 'pending_review' else 'bg-gray-800 text-amber-300 hover:bg-gray-700' }}">
+                Review Queue ({{ total_pending_review }})
+            </a>
+            <a href="{{ url_for('admin.view_social_videos', status='active') }}" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ 'bg-emerald-600 text-white' if current_status == 'active' else 'bg-gray-800 text-gray-300 hover:bg-gray-700' }}">Active ({{ total_active }})</a>
+            <a href="{{ url_for('admin.view_social_videos', status='featured') }}" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ 'bg-purple-600 text-white' if current_status == 'featured' else 'bg-gray-800 text-gray-300 hover:bg-gray-700' }}">Featured ({{ total_featured }})</a>
+            <a href="{{ url_for('admin.view_social_videos', status='rejected') }}" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ 'bg-red-700 text-white' if current_status == 'rejected' else 'bg-gray-800 text-gray-400 hover:bg-gray-700' }}">Rejected ({{ total_rejected }})</a>
+            <span class="border-l border-gray-700 mx-1"></span>
+            <a href="{{ url_for('admin.view_social_videos', platform='youtube') }}" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ 'bg-red-600 text-white' if current_platform == 'youtube' else 'bg-gray-800 text-gray-300 hover:bg-gray-700' }}">YouTube ({{ total_youtube }})</a>
+            <a href="{{ url_for('admin.view_social_videos', platform='tiktok') }}" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ 'bg-gray-950 text-white border border-gray-500' if current_platform == 'tiktok' else 'bg-gray-800 text-gray-300 hover:bg-gray-700' }}">TikTok ({{ total_tiktok }})</a>
         </div>
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-        {% for cat, msg in messages %}
-        <div class="mb-4 px-4 py-2 rounded text-sm {{ 'bg-green-800 text-green-200' if cat == 'success' else 'bg-red-800 text-red-200' }}">{{ msg }}</div>
-        {% endfor %}
-        {% endif %}
-        {% endwith %}
-
         {% if videos %}
-        <!-- Bulk Actions Bar -->
+        <!-- Bulk Actions & Save All Form -->
         <form method="POST" id="bulk-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="flex flex-wrap items-center gap-3 mb-4 p-3 bg-gray-800 rounded-lg">
-            <label class="flex items-center gap-2 text-sm text-gray-300">
-                <input type="checkbox" id="select-all" class="rounded border-gray-600 bg-gray-700 text-yellow-500 focus:ring-yellow-500">
+        <input type="hidden" name="return_platform" value="{{ current_platform }}">
+        <input type="hidden" name="return_status" value="{{ current_status }}">
+
+        <div class="flex flex-wrap items-center gap-2.5 mb-4 p-3 bg-gray-900 border border-gray-800 rounded-xl">
+            <label class="flex items-center gap-2 text-xs font-bold text-gray-300 mr-2">
+                <input type="checkbox" id="select-all" class="rounded border-gray-600 bg-gray-700 text-yellow-500">
                 Select All
             </label>
-            <button type="submit" formaction="{{ url_for('admin.delete_social_videos') }}" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-sm" onclick="return confirm('Delete selected videos?')">Delete Selected</button>
-            <button type="submit" formaction="{{ url_for('admin.bulk_featured_social_videos') }}" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1 rounded text-sm">Feature Selected</button>
-            <button type="submit" formaction="{{ url_for('admin.bulk_active_social_videos') }}" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-sm">Activate Selected</button>
+            <button type="submit" formaction="{{ url_for('admin.bulk_approve_social_videos') }}" name="apply_suggested" value="1"
+                    class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+                ✓ Approve &amp; Link Suggested
+            </button>
+            <button type="submit" formaction="{{ url_for('admin.bulk_active_social_videos') }}" class="bg-green-700 hover:bg-green-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">Activate Selected</button>
+            <button type="submit" formaction="{{ url_for('admin.bulk_featured_social_videos') }}" class="bg-purple-600 hover:bg-purple-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold">Feature Selected</button>
+            <button type="submit" formaction="{{ url_for('admin.delete_social_videos') }}" class="bg-red-600 hover:bg-red-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold" onclick="return confirm('Delete selected videos?')">Delete Selected</button>
+            <button type="submit" formaction="{{ url_for('admin.save_social_videos') }}" class="ml-auto bg-yellow-500 hover:bg-yellow-400 text-black font-black px-4 py-1.5 rounded-lg text-xs uppercase tracking-wide">
+                Save All Changes
+            </button>
         </div>
 
         <!-- Table -->
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto bg-gray-900 border border-gray-800 rounded-xl">
             <table class="w-full text-sm text-left min-w-[1100px]">
                 <thead class="text-xs text-gray-400 uppercase bg-gray-800">
                     <tr>
                         <th class="px-3 py-3 w-10"></th>
-                        <th class="px-3 py-3 w-10">#</th>
-                        <th class="px-3 py-3">Platform</th>
-                        <th class="px-3 py-3 min-w-[250px]">Title</th>
-                        <th class="px-3 py-3">Thumbnail</th>
-                        <th class="px-3 py-3">Linked Content</th>
+                        <th class="px-3 py-3">Clip</th>
+                        <th class="px-3 py-3 min-w-[230px]">Title</th>
+                        <th class="px-3 py-3 min-w-[260px]">Linked &amp; Suggested Content</th>
                         <th class="px-3 py-3 w-20">Order</th>
-                        <th class="px-3 py-3 w-16">Featured</th>
-                        <th class="px-3 py-3 w-16">Active</th>
-                        <th class="px-3 py-3 w-16"></th>
+                        <th class="px-3 py-3 w-16 text-center">Feat</th>
+                        <th class="px-3 py-3 w-16 text-center">Live</th>
+                        <th class="px-3 py-3 text-right">Review / Edit</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody class="divide-y divide-gray-800">
                     {% for video in videos %}
-                    <tr class="border-b border-gray-700 hover:bg-gray-800">
-                        <td class="px-3 py-3">
-                            <input type="checkbox" name="video_ids[]" value="{{ video.id }}" class="video-checkbox rounded border-gray-600 bg-gray-700 text-yellow-500 focus:ring-yellow-500">
+                    <tr class="hover:bg-gray-800/40">
+                        <td class="px-3 py-3 align-top">
+                            <input type="hidden" name="row_ids[]" value="{{ video.id }}">
+                            <input type="hidden" name="links_managed_{{ video.id }}" value="1">
+                            <input type="checkbox" name="video_ids[]" value="{{ video.id }}" class="video-checkbox rounded border-gray-600 bg-gray-700 text-yellow-500">
                         </td>
-                        <td class="px-3 py-3 text-gray-500">{{ video.id }}</td>
-                        <td class="px-3 py-3">
-                            {% if video.platform == 'youtube' %}
-                            <span class="bg-red-600 text-white text-xs px-2 py-1 rounded">YouTube</span>
-                            {% else %}
-                            <span class="bg-gray-900 text-white text-xs px-2 py-1 rounded border border-gray-500">TikTok</span>
-                            {% endif %}
+                        <td class="px-3 py-3 align-top">
+                            <div class="flex items-start gap-2.5">
+                                {% if video.thumbnail_url %}
+                                <img src="{{ video.thumbnail_url }}" alt="" class="w-20 h-12 object-cover rounded shrink-0 bg-gray-800" loading="lazy">
+                                {% endif %}
+                                <div class="space-y-1">
+                                    <div class="flex flex-wrap gap-1">
+                                        {% if video.platform == 'youtube' %}
+                                        <span class="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">YouTube</span>
+                                        {% else %}
+                                        <span class="bg-gray-950 text-white text-[10px] font-bold px-2 py-0.5 rounded border border-gray-600">TikTok</span>
+                                        {% endif %}
+                                        {% if video.is_short %}
+                                        <span class="bg-pink-700 text-white text-[10px] font-bold px-2 py-0.5 rounded">Short</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if video.review_status == 'pending_review' %}
+                                    <span class="inline-block bg-amber-950 border border-amber-700 text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full">Pending Review</span>
+                                    {% elif video.review_status == 'rejected' %}
+                                    <span class="inline-block bg-red-950 border border-red-700 text-red-300 text-[10px] font-bold px-2 py-0.5 rounded-full">Rejected</span>
+                                    {% endif %}
+                                </div>
+                            </div>
                         </td>
-                        <td class="px-3 py-3">
-                            <input type="text" name="title_{{ video.id }}" value="{{ video.title }}" class="w-full min-w-[200px] bg-gray-700 border border-gray-600 rounded px-2 py-1 text-white text-sm focus:ring-1 focus:ring-yellow-500">
+                        <td class="px-3 py-3 align-top">
+                            <input type="text" name="title_{{ video.id }}" value="{{ video.title }}"
+                                   class="w-full min-w-[200px] bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-sm focus:ring-1 focus:ring-yellow-500">
+                            <a href="{{ video.video_url }}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-blue-400 hover:underline mt-1 inline-block">
+                                Open original ↗
+                            </a>
                         </td>
-                        <td class="px-3 py-3">
-                            {% if video.thumbnail_url %}
-                            <img src="{{ video.thumbnail_url }}" alt="" class="w-16 h-10 object-cover rounded">
-                            {% else %}
-                            <span class="text-gray-500 text-xs">No thumb</span>
-                            {% endif %}
-                        </td>
-                        <td class="px-3 py-3">
-                            <select name="all_video_ids_{{ video.id }}[]" multiple size="3" class="bg-gray-700 border border-gray-600 rounded px-2 py-1 text-white text-sm focus:ring-1 focus:ring-yellow-500">
-                                {% for av in all_videos %}
-                                <option value="{{ av.id }}" {{ 'selected' if av in video.all_videos }}>{{ av.name }} ({{ av.type }})</option>
+                        <td class="px-3 py-3 align-top">
+                            {# Linked chips container (managed by AJAX picker) #}
+                            <div class="flex flex-wrap gap-1.5 mb-2" data-links-container="{{ video.id }}">
+                                {% for av in video.all_videos %}
+                                <span class="inline-flex items-center gap-1 rounded-full bg-blue-950 border border-blue-700 px-2.5 py-0.5 text-xs text-blue-200" data-chip-id="{{ av.id }}">
+                                    <input type="hidden" name="all_video_ids_{{ video.id }}[]" value="{{ av.id }}">
+                                    <span>{{ av.name }}</span>
+                                    <button type="button" class="text-blue-400 hover:text-white ml-0.5" onclick="this.closest('[data-chip-id]').remove()" aria-label="Remove link">×</button>
+                                </span>
                                 {% endfor %}
-                            </select>
+                            </div>
+                            {% if video.suggested_video %}
+                            <p class="text-[11px] text-amber-300 mb-1.5">
+                                Suggested: <strong>{{ video.suggested_video.name }}</strong>
+                                {% if video.match_confidence %}({{ (video.match_confidence * 100)|round|int }}%){% endif %}
+                            </p>
+                            {% endif %}
+                            <button type="button"
+                                    data-open-picker="{{ video.id }}"
+                                    class="px-2.5 py-1 rounded-lg bg-gray-800 border border-gray-700 hover:border-amber-500 text-xs font-semibold text-gray-200">
+                                + Link Movie / Series
+                            </button>
                         </td>
-                        <td class="px-3 py-3">
-                            <input type="number" name="sort_order_{{ video.id }}" value="{{ video.sort_order }}" class="w-16 bg-gray-700 border border-gray-600 rounded px-2 py-1 text-white text-sm focus:ring-1 focus:ring-yellow-500">
+                        <td class="px-3 py-3 align-top">
+                            <input type="number" name="sort_order_{{ video.id }}" value="{{ video.sort_order }}"
+                                   class="w-16 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-white text-sm">
                         </td>
-                        <td class="px-3 py-3 text-center">
-                            <input type="checkbox" name="featured_{{ video.id }}" {{ 'checked' if video.featured }} class="rounded border-gray-600 bg-gray-700 text-purple-500 focus:ring-purple-500">
+                        <td class="px-3 py-3 align-top text-center">
+                            <input type="checkbox" name="featured_{{ video.id }}" {{ 'checked' if video.featured }} class="rounded border-gray-600 bg-gray-700 text-purple-500">
                         </td>
-                        <td class="px-3 py-3 text-center">
-                            <input type="checkbox" name="active_{{ video.id }}" {{ 'checked' if video.active }} class="rounded border-gray-600 bg-gray-700 text-green-500 focus:ring-green-500">
+                        <td class="px-3 py-3 align-top text-center">
+                            <input type="checkbox" name="active_{{ video.id }}" {{ 'checked' if video.active }} class="rounded border-gray-600 bg-gray-700 text-emerald-500">
                         </td>
-                        <td class="px-3 py-3">
-                            <a href="{{ url_for('admin.edit_social_video', sv_id=video.id) }}" class="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded text-xs">Edit</a>
+                        <td class="px-3 py-3 align-top text-right">
+                            <div class="flex flex-wrap justify-end gap-1.5">
+                                {% if video.review_status == 'pending_review' %}
+                                    {% if video.suggested_video %}
+                                    <button type="submit"
+                                            formaction="{{ url_for('admin.approve_social_video', sv_id=video.id) }}"
+                                            name="apply_suggested" value="1"
+                                            class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                                            title="Approve, link suggested title, and publish">
+                                        ✓ Approve + Link
+                                    </button>
+                                    {% else %}
+                                    <button type="submit"
+                                            formaction="{{ url_for('admin.approve_social_video', sv_id=video.id) }}"
+                                            class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+                                        ✓ Approve
+                                    </button>
+                                    {% endif %}
+                                    <button type="submit"
+                                            formaction="{{ url_for('admin.reject_social_video', sv_id=video.id) }}"
+                                            class="px-2.5 py-1 rounded bg-gray-700 hover:bg-red-700 text-gray-200 text-xs font-bold">
+                                        Reject
+                                    </button>
+                                {% endif %}
+                                <a href="{{ url_for('admin.edit_social_video', sv_id=video.id) }}" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">Edit</a>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -118,34 +217,151 @@
             </table>
         </div>
 
-        <!-- Save Button -->
-        <div class="mt-6 flex justify-end">
-            <button type="submit" formaction="{{ url_for('admin.save_social_videos') }}" class="bg-yellow-500 hover:bg-yellow-600 text-black font-bold px-6 py-2 rounded text-lg">Save All Changes</button>
+        <div class="mt-5 flex justify-end">
+            <button type="submit" formaction="{{ url_for('admin.save_social_videos') }}" class="bg-yellow-500 hover:bg-yellow-400 text-black font-black px-6 py-2.5 rounded-xl text-sm uppercase tracking-wide">
+                Save All Changes
+            </button>
         </div>
         </form>
 
         <!-- Pagination -->
         {% if pagination.pages > 1 %}
-        <div class="flex gap-2 mt-6 flex-wrap">
+        <div class="flex gap-2 mt-6 flex-wrap items-center">
             {% if pagination.has_prev %}
-            <a href="{{ url_for('admin.view_social_videos', page=pagination.prev_num, platform=current_platform, status=current_status) }}" class="px-4 py-2 bg-gray-700 rounded hover:bg-gray-600">Previous</a>
+            <a href="{{ url_for('admin.view_social_videos', page=pagination.prev_num, platform=current_platform, status=current_status) }}" class="px-4 py-2 bg-gray-800 rounded-lg hover:bg-gray-700 text-sm">← Previous</a>
             {% endif %}
-            <span class="px-4 py-2 bg-yellow-500 text-black rounded">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+            <span class="px-4 py-2 bg-yellow-500 text-black font-bold rounded-lg text-sm">Page {{ pagination.page }} of {{ pagination.pages }}</span>
             {% if pagination.has_next %}
-            <a href="{{ url_for('admin.view_social_videos', page=pagination.next_num, platform=current_platform, status=current_status) }}" class="px-4 py-2 bg-gray-700 rounded hover:bg-gray-600">Next</a>
+            <a href="{{ url_for('admin.view_social_videos', page=pagination.next_num, platform=current_platform, status=current_status) }}" class="px-4 py-2 bg-gray-800 rounded-lg hover:bg-gray-700 text-sm">Next →</a>
             {% endif %}
         </div>
         {% endif %}
 
         {% else %}
-        <p class="text-gray-400 mt-8">No social videos yet. Add your first one!</p>
+        <div class="admin-card p-10 text-center mt-6">
+            <p class="text-gray-400 font-semibold">No social videos in this view yet.</p>
+        </div>
         {% endif %}
     </div>
 </div>
 
+<!-- AJAX Movie / Series Picker Modal -->
+<div id="videoPickerModal" class="hidden fixed inset-0 z-[110] items-center justify-center bg-black/75 p-4">
+    <div class="w-full max-w-lg rounded-2xl border border-gray-700 bg-gray-900 p-5 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-3 mb-3">
+            <h3 class="text-base font-bold text-white">Link Movie or Series</h3>
+            <button type="button" id="closePickerModal" class="text-gray-400 hover:text-white px-2 py-1">✕</button>
+        </div>
+        <input type="text" id="pickerSearchInput" placeholder="Type title to search MaxCinema catalog..."
+               class="admin-input w-full mb-3">
+        <div id="pickerResults" class="max-h-72 overflow-y-auto divide-y divide-gray-800 text-sm"></div>
+    </div>
+</div>
+
 <script>
-document.getElementById('select-all')?.addEventListener('change', function() {
-    document.querySelectorAll('.video-checkbox').forEach(cb => cb.checked = this.checked);
-});
+(function () {
+    const selectAll = document.getElementById('select-all');
+    if (selectAll) {
+        selectAll.addEventListener('change', function () {
+            document.querySelectorAll('.video-checkbox').forEach(cb => cb.checked = this.checked);
+        });
+    }
+
+    const modal = document.getElementById('videoPickerModal');
+    const closeBtn = document.getElementById('closePickerModal');
+    const searchInput = document.getElementById('pickerSearchInput');
+    const resultsEl = document.getElementById('pickerResults');
+    const SEARCH_URL = "{{ url_for('admin.admin_videos_search') }}";
+    let activeSocialId = null;
+    let timer = null;
+
+    function openPicker(svId) {
+        activeSocialId = svId;
+        searchInput.value = '';
+        resultsEl.innerHTML = '';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        searchInput.focus();
+        runSearch('');
+    }
+    function closePicker() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        activeSocialId = null;
+    }
+
+    function addChip(svId, item) {
+        const container = document.querySelector('[data-links-container="' + svId + '"]');
+        if (!container) return;
+        if (container.querySelector('[data-chip-id="' + item.id + '"]')) return;
+
+        const chip = document.createElement('span');
+        chip.className = 'inline-flex items-center gap-1 rounded-full bg-blue-950 border border-blue-700 px-2.5 py-0.5 text-xs text-blue-200';
+        chip.dataset.chipId = String(item.id);
+
+        const hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = 'all_video_ids_' + svId + '[]';
+        hidden.value = String(item.id);
+
+        const label = document.createElement('span');
+        label.textContent = item.name;
+
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'text-blue-400 hover:text-white ml-0.5';
+        rm.textContent = '×';
+        rm.addEventListener('click', () => chip.remove());
+
+        chip.appendChild(hidden);
+        chip.appendChild(label);
+        chip.appendChild(rm);
+        container.appendChild(chip);
+    }
+
+    async function runSearch(q) {
+        try {
+            const res = await fetch(SEARCH_URL + '?q=' + encodeURIComponent(q) + '&limit=20');
+            const data = await res.json();
+            resultsEl.innerHTML = '';
+            (data.results || []).forEach(item => {
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = 'w-full text-left px-3 py-2.5 hover:bg-gray-800 flex items-center justify-between gap-2';
+                const left = document.createElement('span');
+                left.className = 'text-white font-semibold truncate';
+                left.textContent = item.name + (item.year ? ' (' + item.year + ')' : '');
+                const right = document.createElement('span');
+                right.className = 'text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-gray-800 text-gray-300 shrink-0';
+                right.textContent = item.type;
+                row.appendChild(left);
+                row.appendChild(right);
+                row.addEventListener('click', () => {
+                    if (activeSocialId) addChip(activeSocialId, item);
+                    closePicker();
+                });
+                resultsEl.appendChild(row);
+            });
+            if (!resultsEl.children.length) {
+                resultsEl.innerHTML = '<p class="py-4 text-center text-gray-500">No matching titles found.</p>';
+            }
+        } catch (e) {
+            resultsEl.innerHTML = '<p class="py-4 text-center text-red-400">Error loading catalog.</p>';
+        }
+    }
+
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-open-picker]');
+        if (btn) openPicker(btn.dataset.openPicker);
+    });
+    if (closeBtn) closeBtn.addEventListener('click', closePicker);
+    if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) closePicker(); });
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => runSearch(searchInput.value.trim()), 200);
+        });
+    }
+})();
 </script>
 {% endblock %}

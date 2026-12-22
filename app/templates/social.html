@@ -4,85 +4,140 @@
 {% block canonical_url %}{{ url_for('main.social_page', _external=True) }}{% endblock %}
 
 {% block content %}
-<section class="mx-auto px-2 lg:px-4 max-w-[1600px] my-8 mt-24">
-    <div class="mb-8">
-        <p class="text-[10px] font-black text-[#830506] uppercase tracking-widest mb-2">
-            <svg class="w-4 h-4 inline-block mr-1 -mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-            </svg>
-            MaxCinema Social
-        </p>
-        <h1 class="text-gray-900 font-black text-2xl md:text-3xl">Our Edits</h1>
-        <p class="text-gray-500 text-sm mt-2">Follow us for the latest movie edits and content</p>
+<section class="mx-auto px-3 lg:px-6 max-w-[1600px] my-8 mt-24">
+    <div class="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        <div>
+            <p class="text-[10px] font-black text-[#830506] dark:text-red-400 uppercase tracking-widest mb-2">
+                <svg class="w-4 h-4 inline-block mr-1 -mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                MaxCinema SocialClips
+            </p>
+            <h1 class="text-gray-900 dark:text-white font-black text-2xl md:text-3xl">Our Edits &amp; Movie Clips</h1>
+            <p class="text-gray-500 dark:text-gray-400 text-sm mt-1.5">Watch our latest edits inline or jump straight to the movie and series pages.</p>
+        </div>
     </div>
 
     {% if not social_videos %}
-    <div class="text-center py-20 bg-gray-50 rounded-2xl border border-gray-100">
-        <svg class="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div class="text-center py-20 bg-gray-50 dark:bg-[#16161f] rounded-2xl border border-gray-100 dark:border-white/10">
+        <svg class="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
         </svg>
-        <p class="text-gray-400 font-bold">No social edits yet</p>
-        <p class="text-gray-300 text-sm mt-1">Check back soon for new content</p>
+        <p class="text-gray-500 dark:text-gray-300 font-bold">No social edits yet</p>
+        <p class="text-gray-400 dark:text-gray-500 text-sm mt-1">Check back soon for new content</p>
     </div>
     {% else %}
 
-    <div class="mb-6 flex flex-wrap gap-2.5 p-1 bg-gray-100 rounded-full w-fit">
-        <button onclick="filterSocial('all')" class="social-filter active px-5 py-2 rounded-full text-[11px] font-black uppercase tracking-widest bg-[#830506] text-white shadow-md transition">All</button>
-        <button onclick="filterSocial('youtube')" class="social-filter px-5 py-2 rounded-full text-[11px] font-black uppercase tracking-widest bg-white text-gray-600 hover:bg-red-600 hover:text-white shadow-sm transition flex items-center gap-1.5"><i class="fa-brands fa-youtube"></i> YouTube</button>
-        <button onclick="filterSocial('tiktok')" class="social-filter px-5 py-2 rounded-full text-[11px] font-black uppercase tracking-widest bg-white text-gray-600 hover:bg-black hover:text-white shadow-sm transition flex items-center gap-1.5"><i class="fa-brands fa-tiktok"></i> TikTok</button>
+    <div class="mb-6 flex flex-wrap gap-2 p-1.5 bg-gray-100 dark:bg-[#16161f] rounded-full w-fit border border-gray-200/70 dark:border-white/10">
+        <button type="button" data-social-filter="all" class="social-filter active px-5 py-2 rounded-full text-[11px] font-black uppercase tracking-widest bg-[#830506] text-white shadow-md transition">All</button>
+        <button type="button" data-social-filter="youtube" class="social-filter px-5 py-2 rounded-full text-[11px] font-black uppercase tracking-widest bg-white dark:bg-[#20202c] text-gray-700 dark:text-gray-200 hover:bg-red-600 hover:text-white shadow-sm transition flex items-center gap-1.5"><i class="fa-brands fa-youtube"></i> YouTube</button>
+        <button type="button" data-social-filter="tiktok" class="social-filter px-5 py-2 rounded-full text-[11px] font-black uppercase tracking-widest bg-white dark:bg-[#20202c] text-gray-700 dark:text-gray-200 hover:bg-black hover:text-white shadow-sm transition flex items-center gap-1.5"><i class="fa-brands fa-tiktok"></i> TikTok</button>
     </div>
 
     <div id="socialGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {% for sv in social_videos %}
         <div class="social-card group" data-platform="{{ sv.platform }}">
-            <div class="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 hover:border-gray-200 transition-all duration-300 flex flex-col h-full">
-                <div class="aspect-video relative overflow-hidden bg-gray-100">
+            <div class="bg-white dark:bg-[#16161f] rounded-2xl overflow-hidden shadow-sm border border-gray-100 dark:border-white/10 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full">
+                <div class="aspect-video relative overflow-hidden bg-gray-100 dark:bg-[#0e0e13]">
                     {% if sv.thumbnail_url %}
                     <img src="{{ sv.thumbnail_url }}" alt="{{ sv.title }}"
-                         class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                         loading="lazy">
+                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                         loading="lazy" decoding="async">
                     {% else %}
-                    <div class="w-full h-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center">
-                        <svg class="w-12 h-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div class="w-full h-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-[#1b1b26] dark:to-[#111118] flex items-center justify-center">
+                        <svg class="w-12 h-12 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                         </svg>
                     </div>
                     {% endif %}
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <div class="absolute top-3 left-3 flex items-center gap-2">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <div class="absolute top-3 left-3 flex items-center gap-1.5">
                         {% if sv.platform == 'youtube' %}
-                        <span class="inline-flex items-center gap-1 bg-red-600 text-white text-[9px] font-black px-2.5 py-1 rounded-full shadow-lg uppercase tracking-wide"><span class="w-1.5 h-1.5 bg-white rounded-full animate-pulse"></span> YouTube</span>
+                        <span class="inline-flex items-center gap-1 bg-red-600 text-white text-[9px] font-black px-2.5 py-1 rounded-full shadow-lg uppercase tracking-wide"><span class="w-1.5 h-1.5 bg-white rounded-full"></span> YouTube</span>
                         {% else %}
                         <span class="inline-flex items-center gap-1 bg-black text-white text-[9px] font-black px-2.5 py-1 rounded-full shadow-lg uppercase tracking-wide"><span class="w-1.5 h-1.5 bg-white rounded-full"></span> TikTok</span>
+                        {% endif %}
+                        {% if sv.is_short %}
+                        <span class="inline-flex items-center bg-pink-600 text-white text-[9px] font-black px-2 py-1 rounded-full shadow-lg uppercase tracking-wide">Short</span>
                         {% endif %}
                     </div>
                     {% if sv.featured %}
                     <div class="absolute top-3 right-3">
-                        <span class="inline-flex items-center gap-1 bg-yellow-400 text-yellow-900 text-[8px] font-black px-2.5 py-1 rounded-full shadow-lg uppercase tracking-widest"><i class="fa-solid fa-star text-[8px]"></i> Featured</span>
+                        <span class="inline-flex items-center gap-1 bg-yellow-400 text-yellow-950 text-[8px] font-black px-2.5 py-1 rounded-full shadow-lg uppercase tracking-widest"><i class="fa-solid fa-star text-[8px]"></i> Featured</span>
                     </div>
                     {% endif %}
-                    <a href="{{ sv.video_url }}" target="_blank" rel="noopener noreferrer" data-social-cta
-                       class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 bg-black/25">
-                        <div class="h-14 w-14 rounded-full bg-white flex items-center justify-center shadow-2xl scale-90 group-hover:scale-100 transition-transform">
+                    {% if sv.embed_url %}
+                    <button type="button"
+                            data-play-social
+                            data-embed-url="{{ sv.embed_url }}"
+                            data-clip-title="{{ sv.title }}"
+                            data-clip-external="{{ sv.video_url }}"
+                            aria-label="Play {{ sv.title }}"
+                            class="absolute inset-0 flex items-center justify-center bg-black/20 opacity-90 group-hover:opacity-100 transition-all duration-300">
+                        <span class="h-14 w-14 rounded-full bg-white/95 flex items-center justify-center shadow-2xl scale-95 group-hover:scale-105 transition-transform">
                             <i class="fa-solid fa-play text-[#830506] ml-0.5 text-lg"></i>
-                        </div>
-                    </a>
-                </div>
-                <div class="p-5 flex flex-col flex-grow">
-                    <h3 class="text-gray-900 font-bold text-[15px] leading-snug line-clamp-2 group-hover:text-[#830506] transition-colors min-h-[44px]">{{ sv.title }}</h3>
-                    {% if sv.description %}
-                    <p class="text-gray-500 text-xs mt-2 line-clamp-2 leading-relaxed">{{ sv.description }}</p>
-                    {% endif %}
-                    <div class="flex items-center justify-between mt-4 pt-4 border-t border-gray-50">
-                        <span class="text-gray-400 text-[10px] font-bold uppercase tracking-wide flex items-center gap-1.5"><i class="fa-regular fa-clock"></i> {{ sv.published_at.strftime('%b %d, %Y') if sv.published_at else sv.created_at.strftime('%b %d, %Y') }}</span>
+                        </span>
+                    </button>
+                    {% else %}
                     <a href="{{ sv.video_url }}" target="_blank" rel="noopener noreferrer" data-social-cta
-                       class="inline-flex items-center gap-1 bg-gray-900 group-hover:bg-[#830506] text-white text-[10px] font-black px-3 py-1.5 rounded-full uppercase tracking-wide transition">Watch <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i></a>
+                       class="absolute inset-0 flex items-center justify-center bg-black/25">
+                        <span class="h-14 w-14 rounded-full bg-white flex items-center justify-center shadow-2xl">
+                            <i class="fa-solid fa-play text-[#830506] ml-0.5 text-lg"></i>
+                        </span>
+                    </a>
+                    {% endif %}
+                </div>
+
+                <div class="p-5 flex flex-col flex-grow">
+                    <h2 class="text-gray-900 dark:text-white font-bold text-[15px] leading-snug line-clamp-2 group-hover:text-[#830506] dark:group-hover:text-red-400 transition-colors min-h-[42px]">{{ sv.title }}</h2>
+                    {% if sv.description %}
+                    <p class="text-gray-500 dark:text-gray-400 text-xs mt-1.5 line-clamp-2 leading-relaxed">{{ sv.description }}</p>
+                    {% endif %}
+
+                    {# Linked Movie / Series Chips #}
+                    {% set active_links = sv.all_videos | selectattr('active') | list %}
+                    {% if active_links %}
+                    <div class="flex flex-wrap gap-1.5 mt-3">
+                        {% for av in active_links[:3] %}
+                        <a href="{{ video_entry_url(av) }}"
+                           class="inline-flex items-center gap-1.5 rounded-full bg-[#830506]/10 dark:bg-red-500/15 border border-[#830506]/25 dark:border-red-400/30 px-2.5 py-1 text-[11px] font-bold text-[#830506] dark:text-red-300 hover:bg-[#830506] hover:text-white transition">
+                            <i class="fa-solid fa-film text-[9px]" aria-hidden="true"></i>
+                            <span>{{ av.name }}</span>
+                        </a>
+                        {% endfor %}
                     </div>
+                    {% endif %}
+
+                    <div class="flex items-center justify-between mt-auto pt-4 border-t border-gray-100 dark:border-white/10">
+                        <span class="text-gray-400 text-[10px] font-bold uppercase tracking-wide flex items-center gap-1.5">
+                            <i class="fa-regular fa-clock"></i>
+                            {{ sv.published_at.strftime('%b %d, %Y') if sv.published_at else sv.created_at.strftime('%b %d, %Y') }}
+                        </span>
+                        <div class="flex items-center gap-2">
+                            {% if sv.embed_url %}
+                            <button type="button"
+                                    data-play-social
+                                    data-embed-url="{{ sv.embed_url }}"
+                                    data-clip-title="{{ sv.title }}"
+                                    data-clip-external="{{ sv.video_url }}"
+                                    class="inline-flex items-center gap-1 bg-[#830506] hover:bg-black text-white text-[10px] font-black px-3 py-1.5 rounded-full uppercase tracking-wide transition">
+                                <i class="fa-solid fa-play text-[9px]"></i> Play
+                            </button>
+                            {% endif %}
+                            <a href="{{ sv.video_url }}" target="_blank" rel="noopener noreferrer" data-social-cta
+                               class="inline-flex items-center gap-1 bg-gray-900 dark:bg-white/10 hover:bg-[#830506] text-white text-[10px] font-black px-3 py-1.5 rounded-full uppercase tracking-wide transition">
+                                Open <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+                            </a>
+                        </div>
+                    </div>
+
                     {% if sv.tags %}
                     <div class="flex flex-wrap gap-1.5 mt-3">
                         {% for tag in sv.tags.split(',')[:3] %}
-                        <span class="bg-gray-50 border border-gray-100 text-gray-500 text-[10px] font-bold px-2.5 py-1 rounded-full">{{ tag.strip() }}</span>
+                        {% if tag.strip() %}
+                        <span class="bg-gray-50 dark:bg-white/5 border border-gray-100 dark:border-white/10 text-gray-500 dark:text-gray-400 text-[10px] font-bold px-2.5 py-0.5 rounded-full">#{{ tag.strip().lstrip('#') }}</span>
+                        {% endif %}
                         {% endfor %}
                     </div>
                     {% endif %}
@@ -94,25 +149,87 @@
     {% endif %}
 </section>
 
-<script>
-function filterSocial(platform) {
-    const btn = event.currentTarget;
-    document.querySelectorAll('.social-filter').forEach(b => {
-        b.classList.remove('bg-[#830506]', 'text-white', 'active', 'shadow-md');
-        b.classList.add('bg-white', 'text-gray-600', 'shadow-sm');
-    });
-    btn.classList.remove('bg-white', 'text-gray-600', 'shadow-sm');
-    btn.classList.add('bg-[#830506]', 'text-white', 'active', 'shadow-md');
+<!-- Inline Embed Player Modal -->
+<div id="socialEmbedModal"
+     class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+     role="dialog" aria-modal="true" aria-labelledby="socialEmbedTitle">
+    <div class="w-full max-w-3xl overflow-hidden rounded-2xl border border-white/15 bg-[#12121a] shadow-2xl">
+        <div class="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+            <h3 id="socialEmbedTitle" class="truncate text-sm font-bold text-white"></h3>
+            <div class="flex items-center gap-2 shrink-0">
+                <a id="socialEmbedExternal" href="#" target="_blank" rel="noopener noreferrer" data-social-cta
+                   class="rounded-lg bg-white/10 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#830506] transition">
+                    Watch on Platform ↗
+                </a>
+                <button type="button" id="closeSocialEmbedModal"
+                        class="rounded-lg p-1.5 text-gray-400 hover:bg-white/10 hover:text-white"
+                        aria-label="Close video player">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+        </div>
+        <div class="aspect-video w-full bg-black">
+            <iframe id="socialEmbedFrame" src="" class="h-full w-full" frameborder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowfullscreen title="SocialClip player"></iframe>
+        </div>
+    </div>
+</div>
 
-    document.querySelectorAll('.social-card').forEach(card => {
-        if (platform === 'all' || card.dataset.platform === platform) {
-            card.style.display = '';
-            card.style.animation = 'fadeIn 0.3s ease';
-        } else {
-            card.style.display = 'none';
-        }
+<script>
+(function () {
+    document.querySelectorAll('[data-social-filter]').forEach(btn => {
+        btn.addEventListener('click', function () {
+            const platform = this.dataset.socialFilter;
+            document.querySelectorAll('.social-filter').forEach(b => {
+                b.classList.remove('bg-[#830506]', 'text-white', 'active', 'shadow-md');
+                b.classList.add('bg-white', 'dark:bg-[#20202c]', 'text-gray-700', 'dark:text-gray-200', 'shadow-sm');
+            });
+            this.classList.remove('bg-white', 'dark:bg-[#20202c]', 'text-gray-700', 'dark:text-gray-200', 'shadow-sm');
+            this.classList.add('bg-[#830506]', 'text-white', 'active', 'shadow-md');
+
+            document.querySelectorAll('.social-card').forEach(card => {
+                if (platform === 'all' || card.dataset.platform === platform) {
+                    card.style.display = '';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        });
     });
-}
+
+    const modal = document.getElementById('socialEmbedModal');
+    const frame = document.getElementById('socialEmbedFrame');
+    const titleEl = document.getElementById('socialEmbedTitle');
+    const extEl = document.getElementById('socialEmbedExternal');
+    const closeBtn = document.getElementById('closeSocialEmbedModal');
+
+    function openPlayer(url, title, externalUrl) {
+        if (!modal || !frame) return;
+        titleEl.textContent = title || 'SocialClip';
+        extEl.href = externalUrl || '#';
+        frame.src = url + (url.includes('?') ? '&' : '?') + 'autoplay=1';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+    function closePlayer() {
+        if (!modal || !frame) return;
+        frame.src = '';
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    document.addEventListener('click', (e) => {
+        const trigger = e.target.closest('[data-play-social]');
+        if (!trigger) return;
+        e.preventDefault();
+        openPlayer(trigger.dataset.embedUrl, trigger.dataset.clipTitle, trigger.dataset.clipExternal);
+    });
+    if (closeBtn) closeBtn.addEventListener('click', closePlayer);
+    if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) closePlayer(); });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) closePlayer();
+    });
+})();
 </script>
-<style>@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}</style>
 {% endblock %}

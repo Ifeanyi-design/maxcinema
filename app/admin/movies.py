@@ -29,8 +29,31 @@ def edit_video(video_id, prev):
         form.genres.data = [g.id for g in video.genres]
 
     if form.validate_on_submit():
+        raw_slug = (form.slug.data or "").strip()
+        if raw_slug:
+            candidate_slug = slugify(raw_slug) or raw_slug
+        else:
+            candidate_slug = slugify(form.name.data or "") or f"video-{video.id}"
+
+        slug_conflict = (
+            AllVideo.query
+            .filter(AllVideo.slug == candidate_slug, AllVideo.id != video.id)
+            .first()
+        )
+        if slug_conflict:
+            form.slug.errors.append(
+                f"Slug '{candidate_slug}' is already used by '{slug_conflict.name}' (ID {slug_conflict.id})."
+            )
+            flash(f"Slug '{candidate_slug}' is already in use. Please choose another slug.", "error")
+            return render_template("admin/video_edit.html", form=form, video=video, prev=prev)
+
+        was_active = bool(video.active)
+        bump_recent = bool(request.form.get("bump_recent"))
+        if was_active and form.active.data and not bump_recent:
+            video._skip_recent_bump = True
+
         video.name = form.name.data
-        video.slug = form.slug.data
+        video.slug = candidate_slug
         video.description = form.description.data
         video.year_produced = form.year_produced.data
         video.length = form.length.data
@@ -55,17 +78,23 @@ def edit_video(video_id, prev):
         selected_genre_ids = form.genres.data
         video.genres = Genre.query.filter(Genre.id.in_(selected_genre_ids)).all()
 
-        video.storage_server_id = form.storage_server_id.data
+        video.storage_server_id = form.storage_server_id.data or None
         db.session.commit()
+        if hasattr(video, "_skip_recent_bump"):
+            delattr(video, "_skip_recent_bump")
 
-        # Bump recency so edited content surfaces at the top of "Recently Added".
-        # Movies own a video_id row; series are represented by their latest
-        # episode row, so bump that instead of adding an unrenderable row.
-        now = datetime.utcnow()
-        video.date_added = now
-        if video.movie:
-            video.movie.date_added = now
-        if video.active:
+        # Optional recency bump (checkbox in edit form) so small metadata edits
+        # don't accidentally spam the top of "Recently Added".
+        if not video.active:
+            RecentItem.query.filter_by(video_id=video.id).delete(synchronize_session=False)
+            if video.series:
+                RecentItem.query.filter_by(series_id=video.series.id).delete(synchronize_session=False)
+            db.session.commit()
+        elif bump_recent:
+            now = datetime.utcnow()
+            video.date_added = now
+            if video.movie:
+                video.movie.date_added = now
             if video.type == "movie":
                 recent = RecentItem.query.filter_by(video_id=video.id).first()
                 if recent:
@@ -80,11 +109,7 @@ def edit_video(video_id, prev):
             elif video.series:
                 for recent in RecentItem.query.filter_by(series_id=video.series.id).all():
                     recent.date_added = now
-        else:
-            RecentItem.query.filter_by(video_id=video.id).delete(synchronize_session=False)
-            if video.series:
-                RecentItem.query.filter_by(series_id=video.series.id).delete(synchronize_session=False)
-        db.session.commit()
+            db.session.commit()
 
         if was_coming_soon and (not video.coming_soon) and _has_download_payload(video):
             summary = _send_release_notifications(video)
@@ -95,6 +120,10 @@ def edit_video(video_id, prev):
                 )
         submit_for_video(video)
         flash("Video updated successfully!", "success")
+        if prev == "incomplete":
+            return redirect(url_for("admin.view_incomplete_content"))
+        if prev == "broken":
+            return redirect(url_for("admin.view_broken_links"))
         return redirect(url_for("admin.dashboard"))
 
     return render_template("admin/video_edit.html", form=form, video=video, prev=prev)

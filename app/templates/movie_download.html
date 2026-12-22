@@ -591,6 +591,12 @@
             </a>
           {% endif %}
 
+          {% set report_episode = current_episode if det == 'series' and current_episode is defined else none %}
+          {% set report_season_num = dl_season if det == 'series' and dl_season is defined else none %}
+          {% set report_episode_num = dl_episode if det == 'series' and dl_episode is defined else none %}
+          {% set report_dark = true %}
+          {% include 'partials/report_broken_link.html' %}
+
           {# ── "Other options" divider ── #}
           <div role="separator" class="flex items-center gap-3 pt-1">
             <div class="h-px flex-1 bg-white/10"></div>

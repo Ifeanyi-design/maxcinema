@@ -689,10 +689,22 @@ class SocialVideo(db.Model):
     active = db.Column(db.Boolean, default=True, nullable=False)
     sort_order = db.Column(db.Integer, default=0, nullable=False)
     published_at = db.Column(db.DateTime, nullable=True)
+    # SocialClips 2.0 review & metadata fields
+    review_status = db.Column(db.String(20), default="approved", server_default="approved", nullable=False, index=True)
+    match_confidence = db.Column(db.Float, nullable=True)
+    suggested_video_id = db.Column(
+        db.Integer,
+        db.ForeignKey("all_video.id", ondelete="SET NULL", name="fk_social_video_suggested_video_id"),
+        nullable=True,
+        index=True,
+    )
+    is_short = db.Column(db.Boolean, default=False, server_default=db.text("false"), nullable=False)
+    duration_seconds = db.Column(db.Integer, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     all_videos = db.relationship("AllVideo", secondary=social_video_all_video, backref=db.backref("social_video_links", lazy="dynamic"))
+    suggested_video = db.relationship("AllVideo", foreign_keys=[suggested_video_id])
 
     __table_args__ = (
         db.UniqueConstraint("platform", "platform_id", name="uq_social_video_platform_id"),
@@ -765,6 +777,7 @@ class AgentAuditLog(db.Model):
 
     agent_token = db.relationship("AgentAccessToken", back_populates="audit_events")
 
+
 class SeoBackfillState(db.Model):
     """Completion marker for one-shot SEO maintenance jobs (e.g. TMDB backfill).
 
@@ -778,3 +791,40 @@ class SeoBackfillState(db.Model):
     started_at = db.Column(db.DateTime, nullable=True)
     finished_at = db.Column(db.DateTime, nullable=True)
     details = db.Column(db.Text, nullable=True)
+
+
+class BrokenLinkReport(db.Model):
+    """User-submitted report for a dead download/stream link on a movie or episode."""
+    __tablename__ = "broken_link_report"
+
+    id = db.Column(db.Integer, primary_key=True)
+    video_id = db.Column(db.Integer, db.ForeignKey("all_video.id", ondelete="CASCADE"), nullable=False, index=True)
+    episode_id = db.Column(db.Integer, db.ForeignKey("episode.id", ondelete="SET NULL"), nullable=True, index=True)
+    season_number = db.Column(db.Integer, nullable=True)
+    episode_number = db.Column(db.Integer, nullable=True)
+    reason = db.Column(db.String(64), nullable=False, default="broken_link")
+    details = db.Column(db.Text, nullable=True)
+    page_url = db.Column(db.String(500), nullable=True)
+    reporter_ip = db.Column(db.String(64), nullable=True)
+    status = db.Column(db.String(20), nullable=False, default="open", index=True)
+    report_count = db.Column(db.Integer, nullable=False, default=1)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    resolved_at = db.Column(db.DateTime, nullable=True)
+
+    video = db.relationship("AllVideo", backref=db.backref("broken_link_reports", lazy="dynamic", cascade="all, delete-orphan"))
+    episode = db.relationship("Episode")
+
+
+class SocialSyncLock(db.Model):
+    """Database-backed lease lock and run summary for SocialClips YouTube sync."""
+    __tablename__ = "social_sync_lock"
+
+    job = db.Column(db.String(80), primary_key=True)
+    status = db.Column(db.String(20), nullable=False, default="idle")
+    locked_by = db.Column(db.String(120), nullable=True)
+    started_at = db.Column(db.DateTime, nullable=True)
+    finished_at = db.Column(db.DateTime, nullable=True)
+    last_error = db.Column(db.Text, nullable=True)
+    last_summary = db.Column(db.JSON, nullable=True)
+

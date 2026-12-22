@@ -1,0 +1,65 @@
+name: SocialClips YouTube Sync
+
+on:
+  schedule:
+    # Run every 6 hours (UTC)
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      full_backfill:
+        description: "Backfill full YouTube uploads playlist (uses Data API v3)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      dry_run:
+        description: "Dry run (no database writes)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+concurrency:
+  group: maxcinema-social-youtube-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger MaxCinema YouTube sync endpoint
+        env:
+          MAXCINEMA_SYNC_URL: ${{ secrets.MAXCINEMA_SYNC_URL }}
+          SOCIAL_SYNC_SECRET: ${{ secrets.SOCIAL_SYNC_SECRET }}
+          FULL_BACKFILL: ${{ inputs.full_backfill || 'false' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          if [ -z "$MAXCINEMA_SYNC_URL" ] || [ -z "$SOCIAL_SYNC_SECRET" ]; then
+            echo "MAXCINEMA_SYNC_URL or SOCIAL_SYNC_SECRET not configured yet — skipping sync."
+            exit 0
+          fi
+
+          BASE_URL="${MAXCINEMA_SYNC_URL%/}"
+          PAYLOAD="{\"full_backfill\": ${FULL_BACKFILL}, \"dry_run\": ${DRY_RUN}}"
+
+          HTTP_CODE=$(curl -sS -o /tmp/sync_resp.json -w "%{http_code}" \
+            -X POST "${BASE_URL}/api/internal/social/sync-youtube" \
+            -H "Authorization: Bearer ${SOCIAL_SYNC_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d "${PAYLOAD}")
+
+          echo "HTTP ${HTTP_CODE}"
+          cat /tmp/sync_resp.json
+          echo ""
+
+          if [ "$HTTP_CODE" = "409" ]; then
+            echo "Sync lock already held by another runner; exiting cleanly."
+            exit 0
+          fi
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            exit 1
+          fi

@@ -25,9 +25,26 @@
     <button class="admin-btn admin-btn-neutral" onclick="window.location.href='{{ url_for('admin.view_incomplete_content') }}'">
         Go back
     </button>
+{% elif prev == "broken" %}
+    <button class="admin-btn admin-btn-neutral" onclick="window.location.href='{{ url_for('admin.view_broken_links') }}'">
+        Go back
+    </button>
 {% endif %}
 
-<form method="POST" class="space-y-8 text-black">
+{% if form.errors %}
+<div class="my-4 rounded-xl border border-red-700 bg-red-950/70 p-4 text-sm text-red-200">
+    <p class="font-bold mb-1">Please fix the following errors:</p>
+    <ul class="list-disc pl-5 space-y-0.5">
+        {% for field_name, field_errors in form.errors.items() %}
+            {% for err in field_errors %}
+                <li><strong>{{ field_name }}:</strong> {{ err }}</li>
+            {% endfor %}
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<form method="POST" class="space-y-8 text-black mt-4">
     {{ form.hidden_tag() }}
 
     <div class="border border-gray-200 rounded-xl p-6 bg-white shadow-sm">
@@ -141,25 +158,31 @@
     <div class="border border-gray-200 rounded-xl p-6 bg-white shadow-sm">
         <h2 class="text-lg font-semibold mb-4">Video Status</h2>
 
-        <div class="space-y-2">
+        <div class="space-y-3">
 
-            <label class="flex items-center gap-2">
+            <label class="flex items-center gap-2 cursor-pointer">
                 {{ form.featured(class="h-4 w-4 text-blue-600") }}
                 <span>{{ form.featured.label.text }}</span>
             </label>
 
-            <label class="flex items-center gap-2">
+            <label class="flex items-center gap-2 cursor-pointer">
                 {{ form.trending(class="h-4 w-4 text-blue-600") }}
                 <span>{{ form.trending.label.text }}</span>
             </label>
 
-            <label class="flex items-center gap-2">
+            <label class="flex items-center gap-2 cursor-pointer">
                 {{ form.active(class="h-4 w-4 text-blue-600") }}
                 <span>{{ form.active.label.text }}</span>
             </label>
-            <label class="inline-flex items-center">
-                {{ form.coming_soon(class="mr-2") }}
-                <span class="text-gray-300">Coming Soon</span>
+
+            <label class="flex items-center gap-2 cursor-pointer">
+                {{ form.coming_soon(class="h-4 w-4 text-blue-600") }}
+                <span class="text-gray-800">Coming Soon</span>
+            </label>
+
+            <label class="flex items-center gap-2 cursor-pointer pt-2 border-t border-gray-200">
+                <input type="checkbox" name="bump_recent" value="1" class="h-4 w-4 text-amber-600">
+                <span class="text-gray-800 font-medium">Bump to top of "Recently Added" on homepage</span>
             </label>
 
         </div>

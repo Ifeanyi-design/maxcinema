@@ -82,7 +82,8 @@ def stats_dashboard():
         .all()
     )
     top_series_names = [s.name for s in top_series]
-    top_series_downloads = [s.downloads for s in top_series]
+    top_series_views = [s.views or 0 for s in top_series]
+    top_series_downloads = [s.downloads or 0 for s in top_series]
 
     req_stats = [pending_requests, filled_requests, rejected_requests]
 
@@ -131,14 +132,25 @@ def stats_dashboard():
 
     content_performance = []
     all_videos = AllVideo.query.filter_by(active=True).order_by(AllVideo.views.desc()).limit(12).all()
+    top_ids = [v.id for v in all_videos]
+    comment_counts = {}
+    if top_ids:
+        rows = (
+            db.session.query(Comment.video_id, func.count(Comment.id))
+            .filter(Comment.video_id.in_(top_ids))
+            .group_by(Comment.video_id)
+            .all()
+        )
+        comment_counts = {vid: int(cnt or 0) for vid, cnt in rows}
     for v in all_videos:
-        score = (v.views * 1) + (v.downloads * 3) + ((v.rating or 0) * 100)
+        v_comments = comment_counts.get(v.id, 0)
+        score = ((v.views or 0) * 1) + ((v.downloads or 0) * 3) + (v_comments * 5) + ((v.rating or 0) * 100)
         content_performance.append({
             "name": v.name,
             "type": v.type,
-            "views": v.views,
-            "downloads": v.downloads,
-            "comments": 0,
+            "views": v.views or 0,
+            "downloads": v.downloads or 0,
+            "comments": v_comments,
             "score": round(score, 1),
         })
 
@@ -157,6 +169,7 @@ def stats_dashboard():
         rejected_requests=rejected_requests,
         fill_rate=fill_rate,
         req_filled=filled_requests,
+        req_rejected=rejected_requests,
         req_total=req_total,
         req_selected=req_selected,
         req_7d=req_7d,
@@ -167,6 +180,7 @@ def stats_dashboard():
         top_movie_names=top_movie_names,
         top_movie_views=top_movie_views,
         top_series_names=top_series_names,
+        top_series_views=top_series_views,
         top_series_downloads=top_series_downloads,
         req_stats=req_stats,
         req_trend_labels=req_trend_labels,
