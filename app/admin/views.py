@@ -22,48 +22,23 @@ def load_user(user_id):
     return User.query.get(int(user_id))
 
 
+from sqlalchemy import case
+
+
 @admin_bp.context_processor
-def inject_ads():
-    iframe_script_url_template = (os.getenv("AD_IFRAME_SCRIPT_URL_TEMPLATE") or "").strip()
-    if not (
-        iframe_script_url_template.startswith("https://")
-        and "{key}" in iframe_script_url_template
-    ):
-        iframe_script_url_template = None
-
-    def iframe_ad(key_env, width, height, fmt="iframe"):
-        key = os.getenv(key_env)
-        if not key or not iframe_script_url_template:
-            return None
-        return {
-            "key": key,
-            "script_url": iframe_script_url_template.replace("{key}", key),
-            "format": fmt,
-            "width": width,
-            "height": height,
-        }
-
-    banner = iframe_ad("AD_BANNER_KEY", 728, 90)
-    banner_mobile = iframe_ad("AD_BANNER_MOBILE_KEY", 320, 50)
-    sidebar = iframe_ad("AD_SIDEBAR_KEY", 300, 250)
-    sticky_desktop = iframe_ad("AD_STICKY_DESKTOP_KEY", 728, 90)
-    sticky_mobile = iframe_ad("AD_STICKY_MOBILE_KEY", 320, 50)
-
-    return dict(
-        ads={
-            "banner": banner,
-            "banner_mobile": banner_mobile,
-            "sidebar": sidebar,
-            "sticky_desktop": sticky_desktop,
-            "sticky_mobile": sticky_mobile,
-        }
-    )
-
-
-@admin_bp.app_context_processor
 def inject_admin_sidebar_counts():
-    total_movies = AllVideo.query.filter_by(type="movie").count()
-    total_series = AllVideo.query.filter_by(type="series").count()
+    if not current_user.is_authenticated or not getattr(current_user, "is_admin", False):
+        return {}
+
+    video_totals = db.session.query(
+        func.coalesce(func.sum(case((AllVideo.type == "movie", 1), else_=0)), 0),
+        func.coalesce(func.sum(case((AllVideo.type == "series", 1), else_=0)), 0),
+        func.coalesce(func.sum(AllVideo.views), 0),
+    ).first()
+    total_movies = int(video_totals[0] or 0) if video_totals else 0
+    total_series = int(video_totals[1] or 0) if video_totals else 0
+    total_views = int(video_totals[2] or 0) if video_totals else 0
+
     total_trailers = Trailer.query.count()
     total_users = User.query.count()
     total_requests = MovieRequest.query.filter_by(status="Pending").count()
@@ -95,6 +70,7 @@ def inject_admin_sidebar_counts():
     return dict(
         total_movies=total_movies,
         total_series=total_series,
+        total_views=total_views,
         total_trailers=total_trailers,
         total_users=total_users,
         total_requests=total_requests,
@@ -144,13 +120,6 @@ def dashboard():
     kind_filter = (request.args.get('kind') or 'all').strip().lower()
     state_filter = (request.args.get('state') or 'all').strip().lower()
     today = datetime.utcnow().date()
-
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = AllVideo.query.filter_by(type='series').count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(db.func.sum(AllVideo.views)).scalar() or 0
-    total_requests = MovieRequest.query.filter_by(status='Pending').count()
 
     storage_servers = StorageServer.query.all()
     storage_info = []
@@ -261,15 +230,9 @@ def dashboard():
 
     return render_template(
         'admin/dashboard.html',
-        total_movies=total_movies,
-        total_series=total_series,
-        total_trailers=total_trailers,
-        total_users=total_users,
-        total_views=total_views,
         storage_info=storage_info,
         all_videos=all_videos_dict,
         videos_page=videos_page,
-        total_requests=total_requests,
         recent_analytics=recent_analytics,
         analytics_available=analytics_available,
         social_cta_top=social_cta_top,
@@ -290,21 +253,9 @@ def dashboard():
 def view_requests(page=1):
     per_page = 30
     requests = MovieRequest.query.order_by(MovieRequest.date_added.desc()).paginate(page=page, per_page=per_page, error_out=False)
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = AllVideo.query.filter_by(type='series').count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(db.func.sum(AllVideo.views)).scalar() or 0
-    total_requests = MovieRequest.query.filter_by(status='Pending').count()
     return render_template(
         'admin/requests.html',
         requests=requests,
-        total_movies=total_movies,
-        total_series=total_series,
-        total_trailers=total_trailers,
-        total_users=total_users,
-        total_views=total_views,
-        total_requests=total_requests,
     )
 
 

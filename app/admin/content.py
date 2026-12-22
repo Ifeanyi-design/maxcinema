@@ -244,47 +244,61 @@ def bulk_link_season(series_id, season_num):
 @login_required
 @admin_required
 def view_incomplete_content():
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = AllVideo.query.filter_by(type='series').count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(db.func.sum(AllVideo.views)).scalar() or 0
-    total_requests = MovieRequest.query.filter_by(status='Pending').count()
+    from sqlalchemy import func
+    from sqlalchemy.orm import joinedload
 
-    videos = AllVideo.query.filter_by(active=True).all()
-    movies = []
-    episodes = []
-    for v in videos:
-        has_link = bool((v.download_link or "").strip() or (v.dub_download_link or "").strip() or (v.backup_link or "").strip())
-        if not has_link:
-            if v.type == 'movie':
-                movies.append(v)
+    movies = (
+        AllVideo.query
+        .filter(
+            AllVideo.active.is_(True),
+            AllVideo.type == 'movie',
+            func.length(func.trim(func.coalesce(AllVideo.download_link, ''))) == 0,
+            func.length(func.trim(func.coalesce(AllVideo.dub_download_link, ''))) == 0,
+            func.length(func.trim(func.coalesce(AllVideo.backup_link, ''))) == 0,
+        )
+        .order_by(AllVideo.created_at.desc())
+        .all()
+    )
 
-    eps = Episode.query.all()
-    for ep in eps:
-        has_link = bool((ep.download_link or "").strip() or (ep.dub_download_link or "").strip() or (ep.backup_link or "").strip())
-        if not has_link:
-            episodes.append(ep)
+    episodes = (
+        Episode.query
+        .options(
+            joinedload(Episode.season)
+            .joinedload(Season.series)
+            .joinedload(Series.all_video)
+        )
+        .filter(
+            func.length(func.trim(func.coalesce(Episode.download_link, ''))) == 0,
+            func.length(func.trim(func.coalesce(Episode.dub_download_link, ''))) == 0,
+            func.length(func.trim(func.coalesce(Episode.backup_link, ''))) == 0,
+        )
+        .order_by(Episode.id.desc())
+        .all()
+    )
 
-    return render_template('admin/incomplete_content.html', movies=movies, episodes=episodes, total_movies=total_movies, total_series=total_series, total_trailers=total_trailers, total_users=total_users, total_views=total_views, total_requests=total_requests)
+    return render_template('admin/incomplete_content.html', movies=movies, episodes=episodes)
 
 
 @admin_bp.route('/incomplete-series')
 @login_required
 @admin_required
 def view_incomplete_series():
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = AllVideo.query.filter_by(type='series').count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(db.func.sum(AllVideo.views)).scalar() or 0
-    total_requests = MovieRequest.query.filter_by(status='Pending').count()
+    from sqlalchemy.orm import joinedload
 
     q = request.args.get('q', '').strip()
     sort = request.args.get('sort', 'updated').strip()
     direction = request.args.get('dir', 'desc').strip()
 
-    all_series = AllVideo.query.filter_by(type='series', active=True).all()
+    all_series = (
+        AllVideo.query
+        .options(
+            joinedload(AllVideo.series)
+            .joinedload(Series.seasons)
+            .joinedload(Season.episodes)
+        )
+        .filter_by(type='series', active=True)
+        .all()
+    )
     incomplete = []
     for s in all_series:
         if s.series and s.series.current_season_incomplete:
@@ -317,7 +331,7 @@ def view_incomplete_series():
     if q:
         incomplete = [i for i in incomplete if q.lower() in (i['title'] or '').lower()]
 
-    return render_template('admin/incomplete_series.html', incomplete=incomplete, q=q, sort=sort, direction=direction, total_movies=total_movies, total_series=total_series, total_trailers=total_trailers, total_users=total_users, total_views=total_views, total_requests=total_requests)
+    return render_template('admin/incomplete_series.html', incomplete=incomplete, q=q, sort=sort, direction=direction)
 
 
 @admin_bp.route('/season/<int:season_id>/set-completed', methods=['POST'])
@@ -346,13 +360,6 @@ def set_season_incomplete(season_id):
 @login_required
 @admin_required
 def search():
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = AllVideo.query.filter_by(type='series').count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(db.func.sum(AllVideo.views)).scalar() or 0
-    total_requests = MovieRequest.query.filter_by(status='Pending').count()
-
     q = request.args.get('q', '').strip()
     movies = []
     series = []
@@ -368,7 +375,7 @@ def search():
         trailers = Trailer.query.filter(Trailer.name.ilike(f'%{q}%')).all()
         users = User.query.filter(User.username.ilike(f'%{q}%')).all()
 
-    return render_template('admin/search.html', movies=movies, series=series, trailers=trailers, users=users, q=q, total_movies=total_movies, total_series=total_series, total_trailers=total_trailers, total_users=total_users, total_views=total_views, total_requests=total_requests)
+    return render_template('admin/search.html', movies=movies, series=series, trailers=trailers, users=users, q=q)
 
 
 @admin_bp.route('/indexnow/resubmit', methods=['POST'])

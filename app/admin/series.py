@@ -84,12 +84,6 @@ def add_series(prev):
 @login_required
 @admin_required
 def view_series():
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = AllVideo.query.filter_by(type='series').count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(db.func.sum(AllVideo.views)).scalar() or 0
-    total_requests = MovieRequest.query.filter_by(status='Pending').count()
     series = True
     page = request.args.get('page', 1, type=int)
     per_page = 24
@@ -100,21 +94,15 @@ def view_series():
         .order_by(AllVideo.created_at.desc())
         .paginate(page=page, per_page=per_page, error_out=False)
     )
-    return render_template('admin/view_series.html', series_list=series_list, series=series, total_movies=total_movies, total_series=total_series, total_trailers=total_trailers, total_users=total_users, total_views=total_views, total_requests=total_requests)
+    return render_template('admin/view_series.html', series_list=series_list, series=series)
 
 
 @admin_bp.route("/series/viewspec/<prev>/<name>/<id>")
 @login_required
 @admin_required
 def view_series_specific(prev, name, id):
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = AllVideo.query.filter_by(type='series').count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(db.func.sum(AllVideo.views)).scalar() or 0
-    total_requests = MovieRequest.query.filter_by(status='Pending').count()
     series = AllVideo.query.get_or_404(id)
-    return render_template("admin/series.html", series=series, prev=prev, total_requests=total_requests, total_movies=total_movies, total_series=total_series, total_trailers=total_trailers, total_users=total_users, total_views=total_views)
+    return render_template("admin/series.html", series=series, prev=prev)
 
 
 @admin_bp.route('/series/<int:series_id>/delete', methods=['POST'])

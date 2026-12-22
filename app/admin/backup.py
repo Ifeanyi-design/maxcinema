@@ -65,13 +65,6 @@ def _run_backup_async(include_telegram):
 @admin_required
 def backup_dashboard():
     """Backup service dashboard."""
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = AllVideo.query.filter_by(type='series').count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(db.func.sum(AllVideo.views)).scalar() or 0
-    total_requests = 0
-
     status_ok, status_data = _call_backup_api("health")
     list_ok, list_data = _call_backup_api("list")
     detail_ok, detail_data = _call_backup_api("status")
@@ -98,12 +91,6 @@ def backup_dashboard():
         latest_backup=latest_backup,
         telegram_configured=telegram_configured,
         backup_service_url=os.environ.get("BACKUP_SERVICE_URL", "http://localhost:8080"),
-        total_movies=total_movies,
-        total_series=total_series,
-        total_trailers=total_trailers,
-        total_users=total_users,
-        total_views=total_views,
-        total_requests=total_requests,
     )
 
 

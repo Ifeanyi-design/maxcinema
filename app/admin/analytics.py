@@ -21,12 +21,10 @@ _STATS_CACHE_TTL = 600
 @login_required
 @admin_required
 def stats_dashboard():
-    range_param = request.args.get('range', '30d')
-    days = 30
-    if range_param == '7d':
-        days = 7
-    elif range_param == '90d':
-        days = 90
+    range_param = (request.args.get('range') or '30d').strip().lower()
+    if range_param not in {'7d', '30d', '90d'}:
+        range_param = '30d'
+    days = {'7d': 7, '30d': 30, '90d': 90}[range_param]
 
     # Serve from cache if fresh (per-range)
     now = time.time()
@@ -106,9 +104,17 @@ def stats_dashboard():
         req_trend_labels.append(day_str)
         req_trend_counts.append(trend_by_day.get(str(day.date()), 0))
 
-    top_searches = SearchTerm.query.order_by(SearchTerm.count.desc()).limit(10).all()
-    recent_searches = SearchTerm.query.order_by(SearchTerm.last_searched.desc()).limit(10).all()
-    likely_no_result_terms = SearchTerm.query.filter(SearchTerm.count <= 2).order_by(SearchTerm.count.desc()).limit(10).all()
+    def _term_dict(st):
+        return {
+            "id": st.id,
+            "term": st.term,
+            "count": st.count,
+            "last_searched": st.last_searched,
+        }
+
+    top_searches = [_term_dict(st) for st in SearchTerm.query.order_by(SearchTerm.count.desc()).limit(10).all()]
+    recent_searches = [_term_dict(st) for st in SearchTerm.query.order_by(SearchTerm.last_searched.desc()).limit(10).all()]
+    likely_no_result_terms = [_term_dict(st) for st in SearchTerm.query.filter(SearchTerm.count <= 2).order_by(SearchTerm.count.desc()).limit(10).all()]
 
     storage_servers = StorageServer.query.all()
     server_stats = []
@@ -183,15 +189,8 @@ def stats_dashboard():
 @login_required
 @admin_required
 def search_terms_page():
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = AllVideo.query.filter_by(type='series').count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(db.func.sum(AllVideo.views)).scalar() or 0
-    total_requests = MovieRequest.query.filter_by(status='Pending').count()
-
     page = request.args.get('page', 1, type=int)
     per_page = 30
     pagination = SearchTerm.query.order_by(SearchTerm.count.desc()).paginate(page=page, per_page=per_page, error_out=False)
 
-    return render_template('admin/search_terms.html', search_terms=pagination, total_movies=total_movies, total_series=total_series, total_trailers=total_trailers, total_users=total_users, total_views=total_views, total_requests=total_requests)
+    return render_template('admin/search_terms.html', search_terms=pagination)

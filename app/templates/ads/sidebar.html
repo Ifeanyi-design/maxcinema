@@ -1,16 +1,43 @@
 {% set slot_name = sidebar_ad_slot|default('sidebar') %}
 {% set is_duplicate = sidebar_ad_duplicate|default(false) %}
-{% if ad_slot_enabled(slot_name, 'sidebar', is_duplicate) and ads.sidebar and ads.sidebar.key %}
-    <div class="w-full flex justify-center items-center {% if sidebar_ad_compact %}my-1{% else %}my-4{% endif %}" data-ad-slot="{{ slot_name }}">
-        <script>
-          atOptions = {
-            'key' : '{{ ads.sidebar.key }}',
-            'format' : 'iframe',
-            'height' : 250,
-            'width' : 300,
-            'params' : {}
+{% if ad_slot_enabled(slot_name, 'sidebar', is_duplicate) and ads and ads.sidebar and ads.sidebar.key and ads.sidebar.script_url %}
+    <div class="w-full flex justify-center items-center min-h-[250px] {% if sidebar_ad_compact %}my-1{% else %}my-4{% endif %}" data-ad-slot="{{ slot_name }}" data-ad-unit="sidebar">
+      <script>
+        (function () {
+          var scriptEl = document.currentScript;
+          var container = scriptEl && scriptEl.parentElement;
+          if (!container) return;
+          var cfg = {{ {
+            'key': ads.sidebar.key,
+            'format': ads.sidebar.format or 'iframe',
+            'height': ads.sidebar.height or 250,
+            'width': ads.sidebar.width or 300,
+            'scriptUrl': ads.sidebar.script_url
+          }|tojson }};
+          window.__mcAdQueue = window.__mcAdQueue || { pending: [], running: false };
+          var q = window.__mcAdQueue;
+          var runNext = function () {
+            if (q.running || !q.pending.length) return;
+            q.running = true;
+            var job = q.pending.shift();
+            window.atOptions = {
+              key: job.cfg.key,
+              format: job.cfg.format,
+              height: job.cfg.height,
+              width: job.cfg.width,
+              params: {}
+            };
+            var s = document.createElement('script');
+            s.src = job.cfg.scriptUrl;
+            s.async = false;
+            var done = function () { q.running = false; runNext(); };
+            s.onload = done;
+            s.onerror = done;
+            job.target.appendChild(s);
           };
-        </script>
-        <script src="{{ ads.sidebar.script_url }}"></script>
+          q.pending.push({ target: container, cfg: cfg });
+          runNext();
+        })();
+      </script>
     </div>
 {% endif %}

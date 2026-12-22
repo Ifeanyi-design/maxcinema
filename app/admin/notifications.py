@@ -25,22 +25,9 @@ def watchlist_notify_page():
         db.session.rollback()
         rows = []
 
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = Series.query.count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(func.sum(AllVideo.views)).scalar() or 0
-    total_requests = MovieRequest.query.filter_by(status='Pending').count()
-
     return render_template(
         'admin/watchlist_notify.html',
         rows=rows,
-        total_movies=total_movies,
-        total_series=total_series,
-        total_trailers=total_trailers,
-        total_users=total_users,
-        total_views=total_views,
-        total_requests=total_requests
     )
 
 

@@ -12,13 +12,6 @@ from .helpers import admin_required
 @login_required
 @admin_required
 def manage_polls():
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = AllVideo.query.filter_by(type='series').count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(db.func.sum(AllVideo.views)).scalar() or 0
-    total_requests = MovieRequest.query.filter_by(status='Pending').count()
-
     if request.method == 'POST':
         question = (request.form.get('question') or '').strip()
         options_text = (request.form.get('options') or '').strip()
@@ -56,7 +49,7 @@ def manage_polls():
         return redirect(url_for('admin.manage_polls'))
 
     polls = WeeklyPoll.query.order_by(WeeklyPoll.date_added.desc()).all()
-    return render_template('admin/polls.html', polls=polls, total_movies=total_movies, total_series=total_series, total_trailers=total_trailers, total_users=total_users, total_views=total_views, total_requests=total_requests)
+    return render_template('admin/polls.html', polls=polls)
 
 
 @admin_bp.route('/polls/activate/<int:poll_id>', methods=['POST'])

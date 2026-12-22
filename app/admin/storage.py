@@ -12,14 +12,8 @@ from .helpers import admin_required
 @admin_required
 def view_storage():
     server = True
-    total_movies = AllVideo.query.filter_by(type='movie').count()
-    total_series = AllVideo.query.filter_by(type='series').count()
-    total_trailers = Trailer.query.count()
-    total_users = User.query.count()
-    total_views = db.session.query(db.func.sum(AllVideo.views)).scalar() or 0
-    total_requests = MovieRequest.query.filter_by(status='Pending').count()
     servers = StorageServer.query.order_by(StorageServer.created_at.desc()).all()
-    return render_template("admin/view_storage.html", server=server, servers=servers, total_movies=total_movies, total_series=total_series, total_trailers=total_trailers, total_users=total_users, total_views=total_views, total_requests=total_requests)
+    return render_template("admin/view_storage.html", server=server, servers=servers)
 
 
 @admin_bp.route("/storage-servers/add", methods=["GET", "POST"])
