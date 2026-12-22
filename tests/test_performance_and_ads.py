@@ -1,4 +1,5 @@
 import os
+import re
 import unittest
 from datetime import date, datetime
 from unittest.mock import patch
@@ -167,10 +168,19 @@ class PerformanceAndAdsTests(unittest.TestCase):
         self.assertNotIn("from movie_request", "\n".join(login_queries).lower())
 
         # Log in and confirm sidebar counts inject accurately on admin pages
-        self.client.post(
-            "/admin/login",
-            data={"email": admin.email, "password": "AdminPass123!"},
+        login_data = {"email": admin.email, "password": "AdminPass123!"}
+        csrf_match = re.search(
+            r'name="csrf_token"[^>]*value="([^"]+)"',
+            login_resp.get_data(as_text=True),
         )
+        if csrf_match:
+            login_data["csrf_token"] = csrf_match.group(1)
+        login_post = self.client.post(
+            "/admin/login",
+            data=login_data,
+            headers={"Referer": "https://maxcinema.name.ng/admin/login"},
+        )
+        self.assertIn(login_post.status_code, (200, 302))
         with patch("app.admin.backup._call_backup_api", return_value=(False, None)):
             backup_resp = self.client.get("/admin/backup")
         self.assertEqual(backup_resp.status_code, 200)
